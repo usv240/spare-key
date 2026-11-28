@@ -39,28 +39,48 @@ async function waitFor(pred, ms, what) {
   while (Date.now() < end) { const hit = nodes().find(pred); if (hit) return hit; await pause(700); }
   throw new Error(`Timed out waiting for ${what}`);
 }
-const tap = n => shell(`input tap ${n.x} ${n.y}`);
+// A tap or a drag is sent only while Spare Key itself is on top and no call is running, so it can never land in
+// another app.
+const mineOnTop = () => { const w = why(state()); if (w) throw new Error(`Stopped before touching the screen: ${w}.`); };
+const tap = n => { mineOnTop(); shell(`input tap ${n.x} ${n.y}`); };
 // Slow drags with no fling, so nothing is skipped between two looks at the screen.
-const scroll = (frac = 0.3, ms = 1300) => shell(`input swipe ${X} ${Math.round(H * 0.72)} ${X} ${Math.round(H * (0.72 - frac))} ${ms}`);
+const scroll = (frac = 0.3, ms = 1300) => mineOnTop() || shell(`input swipe ${X} ${Math.round(H * 0.72)} ${X} ${Math.round(H * (0.72 - frac))} ${ms}`);
 async function scrollTo(pred) {
   for (let i = 0; i < 60; i++) { const n = nodes().find(pred); if (n && n.y < H * 0.9 && n.y > H * 0.08) return n; scroll(); await pause(500); }
   throw new Error('Could not scroll to it');
 }
-const top = async () => { for (let i = 0; i < 14; i++) shell(`input swipe ${X} ${Math.round(H * 0.3)} ${X} ${Math.round(H * 0.85)} 140`); await pause(500); };
+const top = async () => { mineOnTop(); for (let i = 0; i < 14; i++) shell(`input swipe ${X} ${Math.round(H * 0.3)} ${X} ${Math.round(H * 0.85)} 140`); await pause(500); };
 
 // Text that is Spare Key's own, on the screens the public clip uses. Anything else there is reported (letters masked),
 // so a name cannot slip into the clip unseen.
 const OWN = /^(Spare Key|Quick exit|Your check|Under the hood|Where each step runs|Reading this phone|Sorting the apps|Simpler words for a step|Ordering your plan|Prompt for the plan|Settings and switches|App Check|What left this phone \(\d+\)|What Spare Key did \(\d+\)|Plan request, [\d:]+|Answer to get_steps, [\d:]+|Hide the exact text|Show the exact text \(\d+ characters\)|\d{1,2}:\d{2}:\d{2}\s|Spare Key's rules|Gemini |Kept |Firebase |reCAPTCHA |Where each step runs, |\d+ findings by type only|The public steps for \d+ finding types|\{)/;
 const unknown = list => list.filter(n => !OWN.test(n.text)).map(n => n.text.replace(/[A-Za-z]/g, 'x').slice(0, 50));
 
+// Only Spare Key may be on screen, and the phone must not be in use. A floating (picture-in-picture) window, the
+// notification shade, another app on top, or a call (a phone call, or a voice or video call in any app) all stop the
+// run. Do Not Disturb stops none of these. The first two takes of November 28 caught a floating video, the
+// notification shade and, on the second, a call screen and a chat list: every such part was deleted unused.
+const state = () => {
+  const s = shell("dumpsys window 2>/dev/null | grep -m1 mCurrentFocus; dumpsys activity activities | grep -c -i 'mode=pinned'; dumpsys telephony.registry | grep -m1 mCallState; dumpsys audio | grep -m1 'Requested mode'; true");
+  return {
+    floating: s.split('\n').some(l => /^[1-9][0-9]*$/.test(l.trim())),
+    focused: s.split('\n').some(l => l.includes('mCurrentFocus=') && l.includes(APP)),
+    inCall: !/mCallState=0/.test(s) || /MODE_IN_(COMMUNICATION|CALL)|MODE_RINGTONE/.test(s),
+  };
+};
+const why = s => s.inCall ? 'a call is running on the phone' : s.floating ? 'a floating (picture-in-picture) window is open' : !s.focused ? 'another app, or the notification shade, is on top of Spare Key' : '';
+{ const s = state(); if (s.inCall || s.floating) throw new Error(`Not recording: ${why(s)}. Wait until the phone is idle, then run again.`); }
 const rotate = shell('settings get system accelerometer_rotation').trim();
 shell('settings put system accelerometer_rotation 0'); shell('settings put system user_rotation 0');
 shell(`am force-stop ${APP}`);
 const marks = { size: [W, H] };
 // screenrecord stops at 3 minutes, so the run is two short recordings; the plan is made between them, off camera.
 let tSpawn = 0, part = '';
+let dirty = '';
 const mark = (what, extra = {}) => {
-  marks[part][what] = { t: +((Date.now() - tSpawn) / 1000).toFixed(2), ...extra };
+  const s = state();
+  if (why(s)) { dirty = why(s); throw new Error(`Stopped at "${what}": ${dirty}.`); }
+  marks[part][what] = { t: +((Date.now() - tSpawn) / 1000).toFixed(2), clean: true, ...extra };
   console.log(`${part} ${marks[part][what].t.toFixed(1).padStart(6)} ${what}${extra.note ? '  ' + extra.note : ''}`);
 };
 async function recording(name, run) {
@@ -69,11 +89,16 @@ async function recording(name, run) {
   tSpawn = Date.now();
   const rec = spawn(ADB, ['shell', 'screenrecord', '--time-limit', '170', '--bit-rate', '10000000', `/sdcard/sk-real-${name}.mp4`], { env, stdio: 'ignore' });
   await pause(1800);
-  try { await run(); } finally {
+  const watch = setInterval(() => { if (!dirty) { const w = why(state()); if (w) { dirty = w; try { shell('pkill -INT screenrecord'); } catch {} } } }, 1500);
+  try { await run(); if (dirty) throw new Error(`Stopped: ${dirty}.`); } finally {
+    clearInterval(watch);
     try { shell('pkill -INT screenrecord'); } catch {}
     await pause(3500);
     rec.kill();
-    try { adb('pull', `/sdcard/sk-real-${name}.mp4`, path.join(OUT, `android-real-${name}.mp4`)); } catch (e) { console.log('pull failed:', e.message.slice(0, 80)); }
+    // Checked once more after the last mark: anything that came on screen since then spoils the whole part.
+    if (!dirty && why(state())) dirty = why(state());
+    if (dirty) console.log(`part ${name} deleted on the phone, not copied: ${dirty}`);
+    else try { adb('pull', `/sdcard/sk-real-${name}.mp4`, path.join(OUT, `android-real-${name}.mp4`)); } catch (e) { console.log('pull failed:', e.message.slice(0, 80)); }
     shell(`rm -f /sdcard/sk-real-${name}.mp4`);
   }
 }
@@ -116,21 +141,21 @@ try {
     mark('hood', { unknown: unknown(seen) }); await pause(5000); mark('hood end');
     // What left this phone: the real request, with its exact text opened.
     const sent = await scrollTo(n => /^What left this phone \(\d+\)/.test(n.text));
-    shell(`input swipe ${X} ${sent.y} ${X} ${Math.round(H * 0.16)} 1500`); await pause(900);
+    mineOnTop(); shell(`input swipe ${X} ${sent.y} ${X} ${Math.round(H * 0.16)} 1500`); await pause(900);
     const show = nodes().find(n => /^Show the exact text \(\d+ characters\)/.test(n.text));
     if (show) { tap(show); await pause(1500); }
     seen = nodes();
     mark('left', { unknown: unknown(seen), note: (seen.find(n => /^What left this phone/.test(n.text)) || {}).text }); await pause(6500); mark('left end');
     // What Spare Key did: its own log of the run, as counts.
     const did = await scrollTo(n => /^What Spare Key did \(\d+\)/.test(n.text));
-    shell(`input swipe ${X} ${did.y} ${X} ${Math.round(H * 0.16)} 1500`); await pause(1200);
+    mineOnTop(); shell(`input swipe ${X} ${did.y} ${X} ${Math.round(H * 0.16)} 1500`); await pause(1200);
     seen = nodes();
     mark('did', { unknown: unknown(seen) }); await pause(6500); mark('did end');
   });
 } finally {
-  const exit = nodes().find(n => n.text === 'Quick exit'); if (exit) tap(exit);
+  // Quick exit, only while Spare Key is still on top: nothing is pressed in another app, and a call is left alone.
+  try { const exit = nodes().find(n => n.text === 'Quick exit'); if (exit) tap(exit); } catch { /* another app is on top */ }
   await pause(1500);
-  shell('input keyevent KEYCODE_HOME');
   shell(`settings put system accelerometer_rotation ${rotate === '0' ? 0 : 1}`);
   shell('rm -f /sdcard/sk-ui.xml');
   writeFileSync(path.join(OUT, 'android-real-marks.json'), JSON.stringify(marks, null, 1));
