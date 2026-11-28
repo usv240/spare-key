@@ -5,7 +5,7 @@
 import puppeteer from 'puppeteer-core';
 import { CHROME } from './chrome-args.mjs';
 
-const PROFILE = process.env.SK_ACCOUNTS_PROFILE || 'E:/spare-key-test/accounts-profile';
+const PROFILE = process.env.SK_ACCOUNTS_PROFILE || 'C:/spare-key-data/test/accounts-profile';
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: false, userDataDir: PROFILE, defaultViewport: { width: 1280, height: 900 }, args: ['--no-first-run'] });
 try {
   const page = await browser.newPage();

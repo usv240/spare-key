@@ -1,7 +1,7 @@
 // Records the demo video's footage through the real extension, on the practice pages only (a made-up person called
 // Jordan): the side panel and the scan tab, each as its own screencast, with a time mark for every moment the video
 // cuts to. No real account is opened. tools/make-video.mjs turns this into the video.
-//   node build.mjs && node tools/record-demo.mjs [--nano] [--out=E:/spare-key-video]
+//   node build.mjs && node tools/record-demo.mjs [--nano] [--out=C:/spare-key-data/video]
 //   --nano  uses the Gemini Nano test profile (needs about 4 GB of free memory)
 import puppeteer from 'puppeteer-core';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -11,7 +11,7 @@ import { CHROME, NANO_PROFILE, builtInModelArgs, freshServiceWorkers } from './c
 
 const args = process.argv.slice(2);
 const nano = args.includes('--nano');
-const OUT = (args.find(a => a.startsWith('--out=')) || '--out=E:/spare-key-video').slice(6);
+const OUT = (args.find(a => a.startsWith('--out=')) || '--out=C:/spare-key-data/video').slice(6);
 mkdirSync(OUT, { recursive: true });
 const profile = nano ? NANO_PROFILE : mkdtempSync(path.join(tmpdir(), 'sk-demo-'));
 const sleep = ms => new Promise(r => setTimeout(r, ms));

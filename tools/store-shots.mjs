@@ -1,13 +1,13 @@
 // Chrome Web Store screenshots (1280 x 800) from the demo footage tools/record-demo.mjs saved (the real extension on the
 // made-up practice pages): a headline on the left, the side panel on the right.
-//   node tools/record-demo.mjs && node tools/store-shots.mjs [--from=E:/spare-key-video]     writes tools/out/store/
+//   node tools/record-demo.mjs && node tools/store-shots.mjs [--from=C:/spare-key-data/video]     writes tools/out/store/
 import puppeteer from 'puppeteer-core';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { CHROME } from './chrome-args.mjs';
 
-const FROM = (process.argv.find(a => a.startsWith('--from=')) || '--from=E:/spare-key-video').slice(7);
+const FROM = (process.argv.find(a => a.startsWith('--from=')) || '--from=C:/spare-key-data/video').slice(7);
 const OUT = path.resolve('tools/out/store');
 mkdirSync(OUT, { recursive: true });
 const M = JSON.parse(readFileSync(path.join(FROM, 'marks.json'), 'utf8'));

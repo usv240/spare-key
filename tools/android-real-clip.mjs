@@ -6,12 +6,12 @@
 // The cut times come from the recorder's marks. A screen the recorder flagged as not clean (a floating window, or
 // another app on top) is left out. Look at the whole clip before using it all the same.
 //
-//   node tools/android-real-clip.mjs [--dir=E:/spare-key-video-2]     writes <dir>/android-real.mp4
+//   node tools/android-real-clip.mjs [--dir=C:/spare-key-data/video-2]     writes <dir>/android-real.mp4
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-const DIR = (process.argv.find(a => a.startsWith('--dir=')) || '--dir=E:/spare-key-video-2').slice(6);
+const DIR = (process.argv.find(a => a.startsWith('--dir=')) || '--dir=C:/spare-key-data/video-2').slice(6);
 const RAW = path.join(DIR, 'private-raw');
 const marks = JSON.parse(readFileSync(path.join(RAW, 'android-real-marks.json'), 'utf8'));
 const ff = a => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', ...a], { stdio: ['ignore', 'pipe', 'pipe'] });

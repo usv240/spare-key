@@ -10,7 +10,7 @@ Commands run from the `spare-key` folder. Node 20 or later, Chrome, and (for the
 | Unit tests | `node --test tests/*.test.mjs` |
 | Day 1 check, no Gemini Nano | `node tools/day1-check.mjs --headful` (1 cloud call) |
 | Day 1 check with Gemini Nano | `node tools/day1-check.mjs --nano` (1 cloud call; needs the profile below) |
-| Make the Gemini Nano test profile | `node tools/nano-profile.mjs` (about 4 GB, on `E:/spare-key-test/nano-profile`) |
+| Make the Gemini Nano test profile | `node tools/nano-profile.mjs` (about 4 GB, on `C:/spare-key-data/test/nano-profile`) |
 | Panel screenshots, 320/360/500 px, light and dark | `node tools/panel-shots.mjs` (to `.impeccable/review/panel/`) |
 | Publish Remote Config defaults | `node tools/remote-config.mjs --publish` (uses your gcloud login) |
 | Deploy the site | `RELEASE=1 node build.mjs`, then `npx -y firebase-tools@latest deploy --only hosting --project spare-key-app` |

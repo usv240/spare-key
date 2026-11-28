@@ -2,12 +2,12 @@
 // device, the results, the plan, and Under the hood. Only invented apps are on screen. It changes no setting; turn on
 // Do Not Disturb first so no notification lands on the recording, and look at the frames before using the clip.
 //
-//   node tools/android-record.mjs [--out=E:/spare-key-video-nano/android-practice-real.mp4]
+//   node tools/android-record.mjs [--out=C:/spare-key-data/video-nano/android-practice-real.mp4]
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=').slice(1).join('=');
-const OUT = arg('out') || 'E:/spare-key-video-nano/android-practice-real.mp4';
+const OUT = arg('out') || 'C:/spare-key-data/video-nano/android-practice-real.mp4';
 const APP = 'app.web.sparekey';
 const SDK = process.env.ANDROID_HOME || 'C:/Users/ujwal/AppData/Local/Android/Sdk';
 const ADB = existsSync(`${SDK}/platform-tools/adb.exe`) ? `${SDK}/platform-tools/adb.exe` : 'adb';

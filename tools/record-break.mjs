@@ -2,13 +2,13 @@
 // changed all four ways, read once without the fix (the code reader fails on some, Gemini Nano reads them on this
 // computer, the rest are listed as not checked), then again with the reader fix fetched from Remote Config.
 // Frames and time marks go to <out>/break/ for tools/make-video.mjs.
-//   node tools/record-break.mjs [--out=E:/spare-key-video-nano]     needs the Gemini Nano test profile
+//   node tools/record-break.mjs [--out=C:/spare-key-data/video-nano]     needs the Gemini Nano test profile
 import puppeteer from 'puppeteer-core';
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { CHROME, NANO_PROFILE, builtInModelArgs } from './chrome-args.mjs';
 
-const OUT = ((process.argv.find(a => a.startsWith('--out=')) || '--out=E:/spare-key-video-nano').slice(6));
+const OUT = ((process.argv.find(a => a.startsWith('--out=')) || '--out=C:/spare-key-data/video-nano').slice(6));
 const dir = path.join(OUT, 'break');
 mkdirSync(dir, { recursive: true });
 const sleep = ms => new Promise(r => setTimeout(r, ms));

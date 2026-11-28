@@ -1,7 +1,7 @@
 // Prepares a separate, persistent Chrome test profile with Gemini Nano, so the tests can run the extension's
 // on-device steps. Your own Chrome profile is not read or touched: Chrome downloads the model into this profile itself,
 // the same way it does for anyone (about 4 GB, once). Adapted from the author's Still Recalled entry.
-// Usage: node tools/nano-profile.mjs [--profile=E:/spare-key-test/nano-profile]
+// Usage: node tools/nano-profile.mjs [--profile=C:/spare-key-data/test/nano-profile]
 import puppeteer from 'puppeteer-core';
 import { mkdirSync } from 'node:fs';
 import { CHROME, NANO_PROFILE, builtInModelArgs } from './chrome-args.mjs';

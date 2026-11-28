@@ -6,7 +6,7 @@ export const CHROME = process.env.CHROME || 'C:/Program Files/Google/Chrome/Appl
 
 // The kept test profile with Gemini Nano. It lives on E: (an SSD with room to spare): Chrome needs about 22 GB free on
 // the profile's drive before it downloads the model, and C: has less.
-export const NANO_PROFILE = process.env.SK_NANO_PROFILE || 'E:/spare-key-test/nano-profile';
+export const NANO_PROFILE = process.env.SK_NANO_PROFILE || 'C:/spare-key-data/test/nano-profile';
 
 /**
  * Flags for a profile that serves Gemini Nano. Puppeteer's defaults turn off background networking and the

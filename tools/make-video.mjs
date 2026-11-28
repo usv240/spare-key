@@ -1,7 +1,7 @@
 // Builds the demo video from the footage tools/record-demo.mjs saved (the real extension on the practice pages), slides
 // drawn here, and narration with burned-in captions. Every number is from README.md "Results" and docs/evidence/.
 //   voice: edge-tts (Microsoft neural voice; only the narration text below is sent to Microsoft's speech service)
-//   node tools/record-demo.mjs && node tools/make-video.mjs [--out=E:/spare-key-video] [--voice=en-US-AvaNeural] [--rate=+4%]
+//   node tools/record-demo.mjs && node tools/make-video.mjs [--out=C:/spare-key-data/video] [--voice=en-US-AvaNeural] [--rate=+4%]
 // Writes <out>/spare-key-demo.mp4 (1920x1080, 30 fps) and <out>/spare-key-demo.srt.
 import puppeteer from 'puppeteer-core';
 import { execFileSync } from 'node:child_process';
@@ -12,7 +12,7 @@ import { CHROME } from './chrome-args.mjs';
 
 const args = process.argv.slice(2);
 const opt = (name, dflt) => (args.find(a => a.startsWith(`--${name}=`)) || `--${name}=${dflt}`).split('=').slice(1).join('=');
-const OUT = opt('out', 'E:/spare-key-video');
+const OUT = opt('out', 'C:/spare-key-data/video');
 const VOICE = opt('voice', 'en-US-AvaNeural');
 const RATE = opt('rate', '+4%');
 const W = 1920, H = 1080, FPS = 30;

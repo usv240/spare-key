@@ -1,5 +1,5 @@
 // Records the REAL check on the builder's own phone for the demo video, and keeps the person's apps out of it.
-// The raw recordings are written outside the repository (E:/spare-key-video-2/private-raw/) and are never published:
+// The raw recordings are written outside the repository (C:/spare-key-data/video-2/private-raw/) and are never published:
 // part "a" shows the list of installed apps below the summary. tools/android-real-clip.mjs cuts the public clip from
 // them: only the screens that hold no app name (the Gemini Nano line, the summary, Under the hood), with the list of
 // apps blurred and the status bar cropped away.
@@ -7,13 +7,13 @@
 // Ask the phone's owner first. Do Not Disturb on, no call running, phone unlocked. It changes no setting except
 // holding the screen upright for the run (auto-rotate is put back afterwards).
 //
-//   node tools/android-record-real.mjs [--out=E:/spare-key-video-2/private-raw]
+//   node tools/android-record-real.mjs [--out=C:/spare-key-data/video-2/private-raw]
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const arg = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=').slice(1).join('=');
-const OUT = arg('out') || 'E:/spare-key-video-2/private-raw';
+const OUT = arg('out') || 'C:/spare-key-data/video-2/private-raw';
 mkdirSync(OUT, { recursive: true });
 const APP = 'app.web.sparekey';
 const SDK = process.env.ANDROID_HOME || 'C:/Users/ujwal/AppData/Local/Android/Sdk';

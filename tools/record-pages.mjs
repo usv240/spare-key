@@ -20,7 +20,7 @@ import { CHROME } from './chrome-args.mjs';
 import { catalogue, pageUrl } from '../extension/src/scan/catalogue.js';
 import { readPage } from '../extension/src/readers/read-page.js';
 
-const PROFILE = process.env.SK_ACCOUNTS_PROFILE || 'E:/spare-key-test/accounts-profile';
+const PROFILE = process.env.SK_ACCOUNTS_PROFILE || 'C:/spare-key-data/test/accounts-profile';
 const OUT = path.resolve('private/pages');
 const args = process.argv.slice(2);
 const arg = name => (args.find(a => a.startsWith(`--${name}=`)) || '').slice(name.length + 3);
