@@ -13,6 +13,7 @@ runs the extension's own rules, the same JavaScript, in Android's sandbox. For a
 [phone check](https://spare-key-app.web.app/phone-check.html) walks the person through Find My, Apple family, Life360,
 tracker alerts, the phone plan and the apps that can watch a phone, and makes the plan in the page.
 
+- Demo video (2:41): <https://www.youtube.com/watch?v=LcP-OSBdSB8>
 - Site: <https://spare-key-app.web.app> · Practice check: <https://spare-key-app.web.app/try.html>
 - The case and the test results: <https://spare-key-app.web.app/why.html> · For advocates: <https://spare-key-app.web.app/advocates.html>
 - Help now: National Domestic Violence Hotline, call 1-800-799-7233 or text START to 88788, free, 24/7. Backup line:

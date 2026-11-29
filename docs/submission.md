@@ -9,7 +9,7 @@ from `docs/accuracy.md` and the saved runs in `docs/evidence/`; check them again
 - Try it in any browser: https://spare-key-app.web.app/try.html
 - The case and the proof on one page: https://spare-key-app.web.app/why.html
 - Code: https://github.com/usv240/spare-key (Apache-2.0)
-- Video: (YouTube link, public; upload steps in `docs/video.md`)
+- Video: https://www.youtube.com/watch?v=LcP-OSBdSB8 (public, 2:41; the script is `docs/video-script.md`)
 
 ---
 
