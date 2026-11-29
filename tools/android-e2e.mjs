@@ -285,7 +285,7 @@ report.window.to = Date.now();
 const after = uidBytes();
 report.appBytes = after.seen ? { uid: +after.uid, sent: after.sent - before.sent, received: after.received - before.received } : null;
 if (report.appBytes) console.log(`Android counts ${report.appBytes.sent} bytes sent and ${report.appBytes.received} received for Spare Key in this run.`);
-// Which app file this run tested, so a result can be tied to the download (judge round 12).
+// Which app file this run tested, so a result can be tied to the download (a later review).
 {
   const { createHash } = await import('node:crypto');
   const { readFileSync } = await import('node:fs');

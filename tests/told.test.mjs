@@ -28,7 +28,7 @@ test('told findings only add: a code already found is not added again, and nothi
   assert.match(told[0].label, /from what you told/);
 });
 
-test('a finding marked "Mine" does not hide the same kind of way in told about the other person (judge round 11)', async () => {
+test('a finding marked "Mine" does not hide the same kind of way in told about the other person (a later review)', async () => {
   const { buildPlan } = await import('../shared/plan/engine.js');
   const { applyInvariants } = await import('../shared/plan/invariants.js');
   // Sharing with a sister, marked Mine; then "I am sharing my location with him in Google Maps".
@@ -59,7 +59,7 @@ test('the keyword reader skips what the person says is over or only a guess', ()
   assert.deepEqual(keywordTold('He installed an app on my phone.').codes, ['phone.app.control']);
 });
 
-test('words only ever make the plan more careful: "apart" and "no children" are never filled in (judge round 10)', () => {
+test('words only ever make the plan more careful: "apart" and "no children" are never filled in (a later review)', () => {
   assert.deepEqual(toldSituation({ codes: [], living: 'apart', children_shared: 'no' }, {}), {});
   assert.deepEqual(toldSituation({ codes: [], living: 'together', children_shared: 'yes' }, {}), { living: 'together', children_shared: 'yes' });
 });

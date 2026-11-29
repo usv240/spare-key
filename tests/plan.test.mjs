@@ -1,4 +1,4 @@
-// The plan built by code, and the safety rules R1 to R8 (TECHNICAL-DESIGN.md section 8).
+// The plan built by code, and the safety rules R1 to R8.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildPlan } from '../shared/plan/engine.js';

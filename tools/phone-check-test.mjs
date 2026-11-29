@@ -19,7 +19,7 @@ try {
     // "Anything else you know?": typed words, read on the device (the keyword reader here: headless Chrome has no Nano).
     { os: 'iphone', yes: [], unsure: [], situation: { safe_to_change_now: 'not_sure' }, told: 'He bought me this phone and set it up. We still live together.' },
     // The same words through Firebase AI Logic's on-device path: a stand-in for Chrome's Prompt API that answers like
-    // Gemini Nano after 1.5 s, so the page's real code runs (judge round 11: this path had no network check).
+    // Gemini Nano after 1.5 s, so the page's real code runs (a later review: this path had no network check).
     { os: 'iphone', yes: [], unsure: [], situation: { safe_to_change_now: 'not_sure' }, told: 'He bought me this phone and set it up.', fakeNano: '{"codes":["device.given_by_other"],"living":"unclear","children_shared":"unclear"}' },
     // Words that name no way in: the plan says so, instead of staying silent.
     { os: 'android', yes: [], unsure: [], situation: {}, told: 'I just want to feel normal again.' },
@@ -89,7 +89,7 @@ try {
       await page.click('#plan .tick-box[data-kind="record"]');
       const done = await page.$eval('#plan .done-line', e => e.textContent);
       step('iphone: ticking a record off updates "Done so far"', /^Done so far: 1 of \d+ kinds? recorded/.test(done), done);
-      // On a phone-only plan the record is made with another phone or on paper: no step says "screenshot it" (design judge).
+      // On a phone-only plan the record is made with another phone or on paper: no step says "screenshot it" (design review).
       step('iphone: a phone-only plan never says to screenshot on this phone', !/\bscreenshot (it|them)\b/i.test(plan.text), plan.text.match(/.{40}screenshot (it|them).{20}/i)?.[0] || '');
     } else {
       step('android: living apart, now a good time: the person can change things now', plan.kinds.includes('change_now'), plan.kinds.join(' > '));

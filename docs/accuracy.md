@@ -27,7 +27,7 @@ whose phone is whose, so it shows them rather than guess.
 
 How to read this: the builder wrote the practice pages and tuned the readers on them, so this shows the whole system
 works end to end; how well it reads real pages is measured below on a real account. Next: the planted-access test on
-real test accounts (25 paths, 10 controls, three modes, three runs each), set out in `docs/test-accounts.md`.
+real test accounts (25 paths, 10 controls, three modes, three runs each).
 
 ### Real pages: the builder's own account (November 22 and 23, 2026)
 
@@ -66,7 +66,7 @@ or the person's own address) can make an entry the person's: Nano may say an ent
 
 What Gemini Nano changed: on its first run it marked an "Active now" phone as "this computer" (which would have hidden
 it), gave a "Sign in with Google" app full access, and dated a device the page gave no date for. The rules now let code
-win where the page's own words decide (TECHNICAL-DESIGN.md section 6.4), and both modes find 24 of 24.
+win where the page's own words decide, and both modes find 24 of 24.
 
 ## 2. Layout drift (EVALUATION.md section 2)
 
@@ -349,11 +349,11 @@ naming more than 3 ways in was set aside for the keyword reader's. Both runs on 
 | Gemini Nano, first prompt, no guard | 51 | 126 | 2.5 s |
 | Gemini Nano, new prompt, guard at 3 | 50 | 13 | 2.8 s |
 
-Judge round 11 then showed the guard at 3 threw away a right answer from a person who named 4 ways in, so it was moved
+A later review then showed the guard at 3 threw away a right answer from a person who named 4 ways in, so it was moved
 to 5 (more than a quarter of the 17 codes is a list, not a reading), and the keyword reader now splits a sentence at
 "but" and at "and I" or "and he", so "I removed him from Life360 but he can still see me on Find My" keeps its second
 half. Both changes were made before the fresh set was written. An extra code adds a step; it never removes one. A way in
-the person typed is added even when a finding of the same kind was marked "Mine" (judge round 11 found it was dropped).
+the person typed is added even when a finding of the same kind was marked "Mine" (a later review found it was dropped).
 
 A planted test account, beside Google's Security Checkup (`docs/evidence/real-test-account.json`, November 26). A live
 Google account made for testing, in the builder's own Chrome. Planted: a Gmail filter that skips the inbox and marks
@@ -377,13 +377,13 @@ A and AA rules and best practices, on all 16 site pages (the phone check include
 page scrolls sideways. axe finds only what can be checked automatically; a keyboard and screen reader pass by a person
 is still needed.
 
-## 6. Steps freshness (TECHNICAL-DESIGN.md section 9.3)
+## 6. Steps freshness
 
 The URL context tool could not fetch Google's or Amazon's help pages (`URL_RETRIEVAL_STATUS_ERROR`); it did read the
 Safety Net page. With the help page's text fetched on the computer instead, Gmail's forwarding steps were confirmed
 current. Amazon's page could not be read either way, and the check says "not sure".
 
-## 7. Phone screenshots (TECHNICAL-DESIGN.md section 6.3)
+## 7. Phone screenshots
 
 `tools/screenshot-check.mjs` draws a made-up location-sharing screen (three people and "Me") and sends it to the
 extension's on-device reader: Gemini Nano with image input, `ONLY_ON_DEVICE`, no cloud fallback.

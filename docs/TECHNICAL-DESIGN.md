@@ -1,5 +1,8 @@
 # Spare Key: technical design
 
+Written on November 20 and 21, 2026, before the code, and kept as the map the code comments point to ("TECHNICAL-DESIGN.md
+section N"). Where the build changed something, the code and `docs/accuracy.md` are the current account.
+
 Anything marked **Verify** is a fact to confirm on day 1 against the live page, the SDK or the docs, before code
 depends on it.
 
@@ -39,7 +42,7 @@ full of names, emails and phone numbers and asserts that none of those strings a
 ```
 spare-key/
   LICENSE                      Apache-2.0
-  README.md                    what it is, judge's tour, install, build, test
+  README.md                    what it is, how to try it, install, build, test
   firebase.json                Hosting, headers (CORS for /api), Firestore rules path
   firestore.rules
   remoteconfig.template.json   every Remote Config key with its default
@@ -335,7 +338,7 @@ the practice scan finds 24 of 24 planted paths with no false alarms, code only a
 ```
 
 Labels mask addresses and phone numbers by default (`j••••@gmail.com`), with "Show" to reveal. Someone looking over the
-user's shoulder sees less, and screenshots for the video are safe.
+user's shoulder sees less, and a screenshot of the panel shows less.
 
 ### Cloud-safe projection (`shared/cloud-safe.js`)
 
@@ -547,7 +550,7 @@ App Check is enforced on Firestore too.
 
 Only on the `developers.html` page (Google sign-in) to request a key for the keyed API, and only if that API is built.
 **Survivors never sign in, and the extension has no sign-in at all.** Say this on the How it's built page, because a
-judge will look for Authentication and should see why it is kept away from the survivor.
+reader will look for Authentication and should see why it is kept away from the survivor.
 
 ### Remote Config keys
 
@@ -601,7 +604,7 @@ static API needs no key.
 snapshots, every name, email, phone number, device and address replaced with made-up ones for a person called Jordan).
 
 - The extension's "Practice" button scans these pages instead of the real ones, through the same engine, readers and
-  Nano. A judge sees the full flow, with nothing of theirs involved.
+  Nano. A visitor sees the full flow, with nothing of theirs involved.
 - `try.html` runs the same practice scan inside the website, for browsers without the extension and for phones. There
   it uses `hybridModel()` (`PREFER_ON_DEVICE`), because the data is made up: Nano where available, the cloud
   otherwise, with the result labelled "Ran on this device" or "Ran in the cloud (practice data only)". This is the
@@ -610,7 +613,7 @@ snapshots, every name, email, phone number, device and address replaced with mad
 
 ### Plant a test key (`plant.html`)
 
-Three ways for a judge to plant a harmless access path in their own account, each with exact steps and an undo:
+Three ways for a tester to plant a harmless access path in their own account, each with exact steps and an undo:
 
 1. **Share your Maps location** with a second Google account you own, for one hour. Spare Key finds `maps.sharing.person`.
 2. **Sign in to your Google account in a second browser** or a private window. Spare Key finds a new device in
@@ -657,7 +660,7 @@ otherwise `window.close()` from the panel). On the site: `location.replace(quick
   - Quick exit;
   - locked file save and open;
   - the no-cloud mode;
-  - the privacy intercept test (EVALUATION.md section 3).
+  - the privacy intercept test (docs/accuracy.md).
 - **Site:** axe accessibility checks on every page; Lighthouse at 375 px and 1440 px; both themes.
 
 ## 17. What the "How it's built" page shows

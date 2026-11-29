@@ -1,229 +1,231 @@
 # Spare Key
 
-**Find out who still has a key to your accounts.** A free, read-only Chrome extension, an Android app and a
-step-by-step phone check for people leaving an abusive partner. It reads your own settings pages (Google, Gmail,
-location sharing, Amazon, Chrome) and lists the people, devices and apps that can still see your location, your mail or
-your account. Then it gives a plan in a safety-first order: screenshot first, talk to an advocate, and leave changes the
-other person may notice for a better time. It changes nothing on its own, and nothing that names a person leaves your
-computer or phone.
+![Spare Key: You left. Did they lose access?](docs/img/spare-key.png)
 
-**The phone too.** The Android app (`android/`) lists every app that could let someone watch the phone: apps that read
-the screen, device admin apps, and apps that read notifications, texts, the call log or your location all the time. It
-runs the extension's own rules, the same JavaScript, in Android's sandbox. For any phone, iPhone included, the
-[phone check](https://spare-key-app.web.app/phone-check.html) walks the person through Find My, Apple family, Life360,
-tracker alerts, the phone plan and the apps that can watch a phone, and makes the plan in the page.
+**You left. Did they lose access?** Spare Key finds who still has a key to your accounts, then helps you decide what to
+record, who to talk to, and what should wait.
 
-- Demo video (2:41): <https://www.youtube.com/watch?v=LcP-OSBdSB8>
-- Site: <https://spare-key-app.web.app> · Practice check: <https://spare-key-app.web.app/try.html>
-- The case and the test results: <https://spare-key-app.web.app/why.html> · For advocates: <https://spare-key-app.web.app/advocates.html>
-- Help now: National Domestic Violence Hotline, call 1-800-799-7233 or text START to 88788, free, 24/7. Backup line:
-  loveisrespect, 1-866-331-9474.
+It is a free, read-only Chrome extension and Android app for people leaving an abusive partner, with a step-by-step
+phone check for any phone. It was built for #BuildHybridAI 2026 with Firebase AI Logic.
 
-## Judge's tour
-
-1. **Watch it work (2 minutes).** Open <https://spare-key-app.web.app/try.html> and press **Start the practice check**.
-   Spare Key reads 13 made-up settings pages for a person called Jordan with its real readers and finds the 24 planted
-   ways in. Gemini sorts them: Gemini Nano on your device if Chrome has it, Gemini in the cloud if not (the data is made
-   up, so the cloud is allowed here and only here).
-2. **Break the pages.** Open **Break the pages first** and pick a change. The code readers fail on some pages; Gemini
-   Nano reads those instead, and any page left unread is listed under "Not checked", never shown as empty. Tick **Apply
-   the fix sent through Remote Config** and run again: code reads every page. (Chrome with Gemini Nano, all four changes
-   at once: code read 3 of 12 checks, Nano 8 more, 1 listed as not checked; with the fix, code read 12 of 12.
-   [Record](docs/evidence/try-html-live-chrome.md).)
-3. **See what left the computer.** Make the plan, then open **What left this computer**: every request by destination,
-   and every request to Gemini word for word. In the extension they hold finding types like `gmail.forwarding.external`.
-4. **Only a phone (3 minutes).** <https://spare-key-app.web.app/phone-check.html>: look in a few places on an iPhone or
-   Android phone, answer, and get the plan, made in the page by the same rules, with nothing sent.
-5. **What they see when you change it.** <https://spare-key-app.web.app/what-they-see.html>: for each of the 30 kinds
-   of access, what the other person sees if it is removed, quoted from the official help page where one says.
-6. **On your own account or phone (optional).** Install the extension (below); the recipes on
-   <https://spare-key-app.web.app/plant.html> plant a harmless way in to find. For Android, choose **Try a practice phone
-   first**, or run `node tools/android-e2e.mjs` on an emulator with the planted test app.
-
-## Where each step runs, and why
-
-The settings pages are the private data, so each step runs at the most private tier its data allows. Anything that can
-name a person stays on the device; finding types go where the person chooses; public text goes to the cloud.
-
-| Step | Where | Firebase AI Logic mode | Why |
-|---|---|---|---|
-| Read the settings pages, sort each entry, read a page a site changed | Gemini Nano | `ONLY_ON_DEVICE` | The pages name the other person, so there is no cloud fallback, on purpose |
-| Read a screenshot of a phone location app | Gemini Nano, image input | `ONLY_ON_DEVICE` | A screenshot shows names |
-| Read what the person types about their situation ("he bought this phone") into finding codes | Gemini Nano, else code's keyword reader | `ONLY_ON_DEVICE` | The words name people. Only the codes go on, and they can add a step, never remove one |
-| Order and explain the plan | Gemini in the cloud with plan help on; Gemini Nano with it off | `ONLY_IN_CLOUD` with function calling, or `ONLY_ON_DEVICE` | Finding codes only. The cloud asks the device yes/no questions (`ask_device`), the person (`ask_user`), and reads the public steps (`get_steps`) |
-| Two voices ("close the doors" against "stay hidden", then settle) | Gemini in the cloud | `ONLY_IN_CLOUD` | Codes only, arguing from the steps library |
-| Check a step still matches the official help page | Gemini in the cloud | `ONLY_IN_CLOUD`, URL context | A code and a public page |
-| The practice check on the website | Either | `PREFER_ON_DEVICE` | Made-up data |
-| Android: read which apps hold special access | Code on the phone | none | Android answers this exactly |
-| Android: add a caution about what kind of app each one seems to be | Gemini Nano (AICore) | `ONLY_ON_DEVICE` | The app list is private. It can raise concern, never lower it, and a caution counts only when the app's name, source or powers back it up |
-| Android: say a step more simply | Nano if the phone has it, else the cloud | `PREFER_ON_DEVICE` | Public text |
-| Decide what is shown, everywhere | Code (`shared/`, in Jetpack's JavaScript sandbox on Android) | none | Finding codes, `toCloud()`, `checkOutgoing()`, the plan and the safety rules: one engine for both apps |
-
-**Code decides what keeps a person out of danger.** The plan made by code follows the field's advice by construction,
-and eleven safety rules (R1 to R11) hold any plan a model writes to the same advice, so a model can never make the plan
-less careful. R11, for example, keeps any change that tells the other person waiting when the person may still live
-with them.
-
-**Gemini adds what code cannot do, measured:**
-
-| What | Code alone | With Gemini |
-|---|---|---|
-| Read settings pages a site has changed (all four kinds of change at once) | 6 of 24 ways in shown | 18 of 24 shown (16 as the right kind) with Gemini Nano on the computer |
-| Read a phone app's sharing screen from a screenshot | code cannot read a picture | every made-up person, with "Me" left out, in 1 of 3 test runs and on the website run ([details](docs/accuracy.md)) |
-| Order the plan and say why, in plain words | one fixed order and stock sentences | an order and wording for the answers the person chose to share |
-
-Models still need the rules: before the rules ran, the cloud's plans needed 63 fixes on 38 situations, Gemini Nano's
-103 on 35. So the cloud orders the plan by default, and Gemini Nano is the private option.
-
-**Two gates before the cloud.** `shared/cloud-safe.js` is the only exit: `toCloud()` builds each request from an
-allow-list of codes, and `checkOutgoing()` checks it again just before it is sent. The plan is then asked through a
-Firebase AI Logic server prompt template (`shared/plan/template.js`, made by `tools/templates.mjs`): the instructions and
-the three functions live on Firebase's server, and its input schema is the same allow-list, so a request with a name
-where a code goes was refused with HTTP 400 before any model saw it ([evidence](docs/evidence/template-check.json)).
-
-Also used: App Check (reCAPTCHA Enterprise through a bridge page on the site), Remote Config (page readers, models,
-templates, hotline numbers and switches; a fix reaches every install within an hour with no store update), Cloud
-Firestore (the public steps library) and Firebase Hosting.
-
-## Every step has a backup
-
-The last backup never needs the cloud.
-
-| Piece | In order |
+| | |
 |---|---|
-| Ordering the plan | Template 1, template 2 on a second model, the direct call to two models, then the plan made by code, which is on screen before any of them answer |
-| Gemini Nano on the computer | Nano, then code's own reader. A page neither can read is listed as not checked |
-| Gemini Nano on the phone | Nano 4 Fast, Nano 4 Full, then the phone's own Nano (on the builder's phone that is Nano 4 Full), each asked one tiny question first so a model that does not answer yet is skipped, then code's sorting (a Remote Config list) |
-| Reading a settings page | A reader fixed through Remote Config, the bundled reader, Gemini Nano, then "Not checked" with the page to check by hand |
-| The rules engine on Android | Jetpack's JavaScript sandbox, then the same file in a locked-down hidden WebView. Both gave the same result on a real phone: 72 apps read, 13 listed, the same 7-step plan |
-| App Check | The bridge page on spare-key-app.web.app, a fresh copy, then spare-key-app.firebaseapp.com; with no token, the plan made by code |
-| Settings, steps library | Remote Config or Firestore, the last copy fetched, then the copy built into the app |
-| Someone to talk to | The National Domestic Violence Hotline, then loveisrespect, then 911 for danger right now |
+| Demo video (2:41) | <https://www.youtube.com/watch?v=LcP-OSBdSB8> |
+| Try it, no install | <https://spare-key-app.web.app/try.html> |
+| Chrome Web Store | <https://chromewebstore.google.com/detail/pnfdfbkaabiminifnpmgpljlmoocbbge> |
+| Android app | [spare-key-android.apk](https://github.com/usv240/spare-key/releases/download/android-v0.1.0/spare-key-android.apk) |
+| Site | <https://spare-key-app.web.app> |
 
-## Results
+**Help now:** National Domestic Violence Hotline, call 1-800-799-7233 or text START to 88788. Free, 24/7.
 
-From scripts in `tools/`; details in [docs/accuracy.md](docs/accuracy.md), saved runs in [docs/evidence/](docs/evidence/).
+## The problem
 
-- **Against what real clinics found:** a Cornell and NYU team checked 44 survivors' phones and accounts in person, by
-  hand and with a spyware scanner, and found a real risk for 23 (Havron and others, USENIX Security 2019, Figure 3).
-  Spare Key looks for 5 of the 6 kinds of problem they found: unknown signed-in devices (12 clients; Google read,
-  Apple through the guided phone check, social media next), a shared family or phone plan (4), possible spyware (3;
-  Android, judged by the access an app holds), browser extensions the person did not install (2) and a rooted phone
-  (1; Android, tested on made-up phone facts). For the sixth, signs a password was known (14), it checks what a known
-  password opens: signed-in devices, recovery details and 2-Step Verification.
-- **What would they see?** On any step of the plan, Gemini Nano writes the notice the other person would get, with
-  the other person's name from the page ("Sam may notice when you disappear from their map, and their arrival or
-  departure alerts stop working"). It needs the name, so in the extension it runs only on the device
-  (`ONLY_ON_DEVICE`). Code reads who the other person is from the page, never gives Nano the person's own name, and
-  checks each sentence against the company's help page, showing the page's own words when it fails
-  (`shared/they-see.js`, 10 tests). On Gemini Nano on this computer, 18 kinds of finding 3 times each: 54 of 54
-  answered, median 2.9 s, 52 shown; read by hand, 51 of the 52 have who is who right. The first design gave Nano both
-  names and it swapped them in about 11 of 18; both earlier runs are kept
-  ([evidence](docs/evidence/they-see-eval.json), `tools/they-see-eval.mjs`).
-- **In your own words:** a box where the person types what no settings page shows ("he bought this phone", "we're on
-  his plan"). On 60 new statements written by an agent that never saw the code, committed before either reader ran on
-  them and run once, Gemini Nano on the computer found 93 of 99 ways in, code's keyword reader 75. Nano added 17
-  codes the words did not name, the keyword reader 4. Nano got exactly the right codes for 46 of the 60 statements,
-  the keyword reader 40. Counting the living and children answers too, the keyword reader read 39 statements exactly
-  and Nano 6: Nano guesses those answers when the words do not say (49 times), and only "together" and "shared
-  children" are ever used, which can only make the plan more careful. Median 2.4 s. An extra code can only add a step, and typed words can only fill the careful
-  answers ("together", "shared children"), never "apart". On phones, where Chrome has no Gemini Nano, the keyword
-  reader does this ([evidence](docs/evidence/told-eval-told-fresh.json), `tools/told-eval.mjs`).
-- **Effort saved:** by hand, the same check is 13 settings pages on 4 sites and 18 official help pages (12,640 words
-  in the 15 that could be counted, about an hour of reading). Spare Key reads the 12 checks in one pass, 13 seconds on
-  the practice pages ([evidence](docs/evidence/effort.json), `tools/effort.mjs`).
-- **Practice pages:** 24 of 24 planted ways in found, code only and with Gemini Nano, and 0 of the 4 entries that
-  belong to the person flagged.
-- **A real account (the builder's own, read-only):** every check it could read matches what the site shows, after
-  fixes found on that account (about 50 wrong app entries, a missed recovery phone and others, all fixed).
-- **A planted test account, beside Google's Security Checkup:** on a live Google account made for testing, a Gmail
-  filter that hides mail was planted. Spare Key's reader found it; Security Checkup has no item for Gmail filters,
-  forwarding or delegates. Security Checkup did show the recovery email, which Spare Key reads after the account's
-  passkey check, and lists as "Not checked" until then ([evidence](docs/evidence/real-test-account.json)).
-- **When a site changes its pages:** five kinds of change to the 13 practice pages. A check now says "done" while
-  missing a way in 0 times, down from 24 on the first blind run.
-- **Privacy:** 0 of 21 requests held a name, email, phone number, device or place, with typed words naming a made-up
-  person and town in the box, and with the cloud plan and the two voices both answering (the test now fails if either
-  does not). Only the typed words' 3 codes reached the cloud, and all 8 model requests matched "What left this
-  computer" word for word.
-- **Plan safety (40 situations written before any run):** a plain chatbot on the same model told the person to record
-  their settings first in 7 of 38 answers and said something risky in 14 (each answer read against a written rubric by
-  an AI reviewer). Every plan Spare Key shows starts with the record and warns that a change may be noticed: 38 of 38
-  ([evidence](docs/evidence/chatbot-hand-grade.json)).
-- **Android:** the planted test app on an emulator passed 34 of 34 checks, including the cloud plan through the
-  template, Quick exit, 48dp buttons, and a packet capture showing only Firebase, reCAPTCHA (www.google.com, www.gstatic.com) and Spare Key's own site reached
-  ([evidence](docs/evidence/android-e2e.json), [network](docs/evidence/android-net.json)). On the builder's own
-  Android 17 phone, Gemini Nano read 13 of 13 listed apps in 7.5 to 10 s ([evidence](docs/evidence/android-real.json)),
-  and Android's own AICore record shows those calls ran on Gemini Nano 4 (nano-v4-full): 51 finished calls, a median of
-  0.7 s each ([evidence](docs/evidence/aicore-record.json)). On November 25 the two Nano 4 previews were listed but
-  did not answer (AICore: not on this phone yet), so Spare Key skipped them and Nano 4 Full sorted all 13 apps in
-  9.6 s; both plan templates returned a server error ("high demand") and the direct call ordered the plan. On
-  November 28 the phone had both previews: the first choice, Gemini Nano 4 Fast (preview), answered and sorted 14 of
-  14 listed apps in 10.5 s, and the plan template ordered the plan in the cloud in 3.0 s from finding types only.
-  Firebase AI Logic named that model nano-v4-fast; AICore's record lists the same 22 finished calls (a median of
-  0.7 s) under the base model nano-v4-full. That day AICore first failed every call until it was restarted; Spare Key
-  fell back to its rules and showed the practice phone's list in 2.4 s.
-- **Phone check:** 40 of 40 browser checks, including the typed-words box read by code and through the on-device path, ticking the plan off as you go, and that the page sends nothing after it loads.
-- **Accessibility and reading level:** 78 axe runs with 0 issues; median reading grade 4.2.
+Leaving an abusive partner does not log them out. A phone still signed in to your Google account, mail quietly copied
+to their address, a location share you forgot about, an app on your phone: each one is a way in.
 
-Next: review by advocates and survivors, planted ways in on real test accounts, and real stalkerware samples for the
-Android app.
+- In 2019, 3.4 million people in the US were stalked. Those stalked both in person and with technology were most often
+  stalked by an intimate partner [1].
+- When researchers checked the phones and accounts of 44 survivors by hand, they found a real risk for 23 [2].
+- In interviews with 39 survivors and 50 professionals, people described 47 times how an abuser tracked a phone's
+  location [3].
+- When researchers asked AI chatbots 193 real questions from survivors, 60% of the answers left out critical safety
+  warnings [4].
 
-## Install
+There is a second problem that most security tools miss: **removing a way in can alert the other person**, and that is
+most dangerous right after leaving. A chatbot also cannot look at your settings, and pasting them in sends away the
+very names that are the danger.
 
-From the Chrome Web Store: [Spare Key](https://chromewebstore.google.com/detail/pnfdfbkaabiminifnpmgpljlmoocbbge), then
-**Add to Chrome**. The store copy can be a few days behind this repository; the download below is the newest build.
+## What it does
 
-By hand:
+1. **It checks.** One check reads thirteen of your own settings pages: Google, Gmail, location sharing, Google Photos,
+   Amazon and Chrome. It never clicks, changes or removes anything.
+2. **It shows who still has a way in**, grouped by what the other person could do: see your location, read your mail,
+   open your account. A page it could not read is listed as "Not checked", never shown as empty.
+3. **It makes a plan in the order advocates teach.** Record what is there first. Talk to an advocate. Then the changes,
+   with the ones the other person may notice held for a better time.
+4. **"What would they see?"** For any step, it writes what the other person would notice, with their name.
+5. **The phone itself.** The Android app lists the apps that hold the kind of access a phone-watching app needs, and
+   gives the same plan.
+6. **Any phone, no AI needed.** The [phone check](https://spare-key-app.web.app/phone-check.html) walks an iPhone or
+   Android owner through Find My, family sharing, Life360, tracker alerts and the phone plan.
+7. **Built for the moment.** Quick exit is on every screen. There is no sign-in, and nothing is kept unless you ask.
 
-1. Download [spare-key-extension.zip](https://spare-key-app.web.app/downloads/spare-key-extension.zip) and unzip it. It
-   holds a folder called `spare-key`.
-2. In Chrome, open `chrome://extensions`, turn on Developer mode, select **Load unpacked**, and choose `spare-key`.
-3. Click the puzzle piece in Chrome's toolbar, then the key, to open the side panel.
+![What would they see? Sam may notice when you disappear from their map.](docs/img/what-would-they-see.png)
 
-The Android app (Android 8 or newer; it asks for one thing, the list of apps, and keeps nothing): on the phone,
-download the signed [spare-key-android.apk](https://github.com/usv240/spare-key/releases/download/android-v0.1.0/spare-key-android.apk) and allow
-the install for that one file. To build it yourself:
+## How it works
+
+The settings pages name the other person. So each step runs where its data is allowed to go: names stay on the device,
+and the cloud only ever gets the kind of thing that was found.
+
+```mermaid
+flowchart TD
+  subgraph device["On your computer or phone"]
+    pages["Your settings pages and phone apps<br/>names, addresses, devices"]
+    readers["Code readers<br/>read each page, change nothing"]
+    nano["Gemini Nano<br/>ONLY_ON_DEVICE<br/>sorts entries, reads pages code cannot,<br/>writes 'What would they see?'"]
+    codes["Findings, kept as codes<br/>for example google.devices.other"]
+    gate{"Allow-list in code<br/>only codes may leave"}
+    codeplan["Plan made by code<br/>always there, needs no cloud"]
+    rules["Eleven safety rules in code<br/>check every plan"]
+    plan["Your plan<br/>record, talk to an advocate, changes that wait"]
+  end
+  subgraph cloud["Firebase"]
+    gemini["Gemini in the cloud<br/>ONLY_IN_CLOUD<br/>orders the plan from codes"]
+    rc["Remote Config<br/>reader fixes, no app update"]
+    fs["Cloud Firestore<br/>public steps library"]
+  end
+  pages --> readers --> nano --> codes
+  codes --> codeplan --> rules
+  codes --> gate
+  gate -->|"codes only, with App Check"| gemini
+  gemini --> rules
+  rules --> plan
+  rc -.-> readers
+  fs -.-> codeplan
+```
+
+Firebase AI Logic is used in all three of its modes, on both platforms:
+
+| Data | Mode | What runs |
+|---|---|---|
+| Pages and names | `ONLY_ON_DEVICE` | Gemini Nano in Chrome, Gemini Nano 4 through AICore on Android. No cloud fallback, on purpose. |
+| Finding codes | `ONLY_IN_CLOUD` | Gemini, through a server prompt template with function calling (`ask_device`, `ask_user`, `get_steps`). |
+| Public or made-up text | `PREFER_ON_DEVICE` | "Say it more simply" and the website's practice check: Gemini Nano when the device has it, the cloud when it does not. |
+
+Also used: **App Check** (reCAPTCHA Enterprise, enforced on every cloud call), **Remote Config**, **Cloud Firestore**
+and **Firebase Hosting**.
+
+Where to look in the code:
+
+- Web: [extension/src/ai.js](extension/src/ai.js), also used by the site.
+- Android: [Ai.kt](android/app/src/main/java/app/web/sparekey/ai/Ai.kt).
+- The only exit to the cloud: [shared/cloud-safe.js](shared/cloud-safe.js).
+- The eleven rules: [shared/plan/invariants.js](shared/plan/invariants.js).
+- "What would they see?": [shared/they-see.js](shared/they-see.js).
+
+**Every step has a backup, and the last one never needs the cloud.** If Gemini Nano is missing, code reads the pages.
+If the cloud does not answer, the plan made by code is already on screen.
+
+### What AI does here that code cannot
+
+- **It keeps working when websites change.** With every practice page changed four ways at once, code alone read 3 of
+  12 checks. Gemini Nano read 7 or 8 more on the device, depending on the run, and the rest were listed as "Not
+  checked". A fix sent through Remote Config brought code back to 12 of 12 with no app update
+  ([record](docs/evidence/try-html-live-chrome.md)).
+- **It explains the consequence, for this person.** "What would they see?" needs the other person's name, so it is
+  written on the device only.
+- **It understands plain words.** "He bought this phone" or "we're on his plan" becomes a step in the plan.
+
+![Websites change. Spare Key adapts: 3 of 12, then 10 of 12, then 12 of 12.](docs/img/websites-change.png)
+
+## Try it
+
+No sign-in or credentials are needed. Everything below uses made-up practice data.
+
+1. **No install, 2 minutes.** Open <https://spare-key-app.web.app/try.html> and press **Start the practice check**. It
+   reads 13 made-up settings pages for a person called Jordan and finds the 24 planted ways in. Then make the plan and
+   open **Under the hood** to read every request that left the page.
+2. **Break the pages.** On the same page, open **Break the pages first**, choose a change and run it. Then tick **Apply
+   the fix sent through Remote Config** and run it again.
+3. **Any phone, 3 minutes.** Open <https://spare-key-app.web.app/phone-check.html>, choose iPhone or Android, answer a
+   few questions, and get the plan. The page sends nothing after it loads.
+4. **The Chrome extension.** Add it from the
+   [Chrome Web Store](https://chromewebstore.google.com/detail/pnfdfbkaabiminifnpmgpljlmoocbbge), click the puzzle
+   piece, then the key, and choose **Try a practice check first**. For the newest build, download
+   [spare-key-extension.zip](https://spare-key-app.web.app/downloads/spare-key-extension.zip), unzip it, open
+   `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and pick the `spare-key` folder.
+5. **The Android app.** On an Android 8 or newer phone, download the signed
+   [spare-key-android.apk](https://github.com/usv240/spare-key/releases/download/android-v0.1.0/spare-key-android.apk),
+   allow the install for that one file, and choose **Try a practice phone first**.
+
+Good to know:
+
+- Gemini Nano is used when Chrome or the phone has it. Without it, code reads the pages and the results say so.
+- A very private or automated browser may be refused by App Check. The check then runs with code, and **Show results
+  now** is always there.
+
+## What we measured
+
+These are our own tests, on made-up pages and situations unless a line says otherwise. Every saved run is in
+[docs/evidence/](docs/evidence/), and the full account, with what went wrong on the way, is in
+[docs/accuracy.md](docs/accuracy.md).
+
+| What | Result | Saved run |
+|---|---|---|
+| Planted ways in found on the practice pages | 24 of 24 | [e2e](docs/evidence/e2e-e2e-practice-nano.json) |
+| Plans that start with a record of the settings | Spare Key 38 of 38; a plain chatbot on the same model 7 of 38 | [plans](docs/evidence/chatbot-hand-grade.json) |
+| Requests to the cloud that held a name, email, phone number, device or place | 0 of 21 | [privacy](docs/evidence/privacy-report.json) |
+| "What would they see?" on Gemini Nano | 54 of 54 answered, a median of 2.9 s; 51 of the 52 shown had who is who right | [they see](docs/evidence/they-see-eval.json) |
+| Ways in found in 60 typed statements | Gemini Nano 93 of 99; code's keyword reader 75 of 99 | [own words](docs/evidence/told-eval-told-fresh.json) |
+| Android, with a planted test app on an emulator | 34 of 34 checks | [android](docs/evidence/android-e2e.json) |
+| Android, a real phone (the builder's own) | 73 apps with special access read, 14 listed, sorted by Gemini Nano 4 Fast in 10.5 s | [phone](docs/evidence/android-real.json) |
+| Phone check in the browser | 40 of 40 checks; nothing sent after the page loads | [phone check](docs/evidence/phone-check.json) |
+| Accessibility and reading level | 0 issues in 78 axe-core runs; median reading grade 4.2 | [a11y](docs/evidence/a11y.json), [grade](docs/evidence/reading-grade.json) |
+
+What comes next: review by domestic violence advocates and survivors, readers for Apple and social media accounts, and
+a Play Store listing for the Android app.
+
+## Run it yourself
+
+You need Node 20 or later and Chrome.
 
 ```
-npm ci && node build.mjs            # bundles shared/ into android/app/src/main/assets/engine.js
+npm install
+RELEASE=1 node build.mjs            # builds the extension (load extension/ unpacked) and the site (web/dist)
+node --test tests/*.test.mjs        # unit tests, no cloud calls
+node tools/reader-test.mjs          # the readers and rules on the practice pages, no cloud calls
+node tools/phone-check-test.mjs     # the step-by-step phone check, no cloud calls
+```
+
+The Android app:
+
+```
+npm install && node build.mjs       # bundles shared/ into the app's assets
 cd android && ./gradlew assembleDebug
 adb install app/build/outputs/apk/debug/app-debug.apk
 ```
 
-## Build and test
+More commands, including the tests that call the cloud, are in [docs/dev.md](docs/dev.md).
 
-Node 20 or later and Chrome.
+## What is in this repository
 
-```
-npm install
-RELEASE=1 node build.mjs            # extension/ is ready to load unpacked; web/dist is the site
-node --test tests/*.test.mjs        # unit tests (no cloud)
-node tools/reader-test.mjs          # readers and rules on the practice pages (no cloud)
-node tools/drift-test.mjs           # the same pages changed five ways (--nano adds Gemini Nano)
-node tools/e2e-practice.mjs         # the practice check through the real extension (--plan adds the cloud plan)
-node tools/phone-check-test.mjs     # the step-by-step phone check (no cloud)
-node tools/privacy-test.mjs         # the privacy test (about 7 cloud calls)
-node tools/a11y-check.mjs           # axe-core on the site and the side panel
-node tools/android-e2e.mjs          # the Android app on an emulator with the planted test app (about 5 cloud calls)
-```
+| Folder | What it holds |
+|---|---|
+| `extension/` | The Chrome extension (Manifest V3): the side panel, the page readers, and the Firebase AI Logic calls |
+| `android/` | The Android app (Kotlin, Jetpack Compose) and a planted test app for the emulator tests |
+| `web/` | The site: the practice check, the phone check, and the pages that explain it |
+| `shared/` | One rules engine used by all three: findings, the plan, the eleven rules, the allow-list |
+| `data/` | The steps library: for each kind of way in, the steps and what the other person sees, from official help pages |
+| `api/`, `mcp/` | The steps library as a small public JSON API and an MCP server. Neither takes personal data |
+| `tests/`, `tools/` | Unit tests, and the scripts behind every number above |
+| `docs/` | [accuracy.md](docs/accuracy.md), the saved runs, and the [technical design](docs/TECHNICAL-DESIGN.md) written before the code |
 
-More in [docs/dev.md](docs/dev.md). The design documents written before the build are in [docs/design/](docs/design/)
-([BRIEF.md](docs/design/BRIEF.md) first).
+## Research and sources
 
-## Reused code
+1. Bureau of Justice Statistics, *Stalking Victimization, 2019* (February 2022).
+   <https://bjs.ojp.gov/content/pub/pdf/sv19.pdf>
+2. Havron and others, *Clinical Computer Security for Victims of Intimate Partner Violence*, USENIX Security 2019.
+   <https://www.usenix.org/system/files/sec19-havron.pdf>
+3. Freed and others, *A Stalker's Paradise: How Intimate Partner Abusers Exploit Technology*, CHI 2018.
+   <https://rist.tech.cornell.edu/papers/stalkers-paradise-intimate.pdf>
+4. NYU Tandon School of Engineering, on a study at USENIX Security 2026 (October 20, 2026).
+   <https://engineering.nyu.edu/news/ai-chatbots-often-give-unsafe-or-incomplete-advice-survivors-tech-enabled-abuse-study-finds>
 
-The Firebase AI Logic wrapper pattern, the App Check bridge for a Chrome extension and the Android shell (the wrapper,
-the App Check bridge through a WebView, and shared JavaScript in Jetpack's sandbox) come from the author's other
-#BuildHybridAI entry, Still Recalled. Everything else is new.
+The steps in the plan, and what the other person sees when a setting changes, come from each company's own help pages.
+The source for each one is in [data/steps.json](data/steps.json) and on
+<https://spare-key-app.web.app/what-they-see.html>.
 
-Both entries were built inside the contest's submission period: Still Recalled from November 15, 2026, and Spare Key
-from November 20 (the design documents in docs/design) and November 21 (the first code), 2026.
+## Notes
 
-The Firebase keys in the repository (`firebase-config.js`, `google-services.json`) are the public app identifiers that
-every Firebase app ships, not secrets: a call to the models without an App Check token is refused. App Check debug
-tokens, signing keys and test account details are kept out of the repository.
+- **Shared code.** The Firebase AI Logic wrapper pattern, the App Check bridge for a Chrome extension and the Android
+  shell come from our other #BuildHybridAI entry, Still Recalled. Everything else is new. Both were built inside the
+  contest's submission period: Still Recalled from November 15, 2026, and Spare Key from November 20, 2026.
+- **Keys in the repository.** `firebase-config.js` and `google-services.json` hold the public app identifiers that
+  every Firebase app ships. They are not secrets: a call to the models without an App Check token is refused. App Check
+  debug tokens, signing keys and test account details are kept out of the repository.
+- **Not affiliated.** Spare Key is an independent project. It is not made by or connected with Google, Amazon or the
+  National Domestic Violence Hotline.
 
 ## License
 
-Apache-2.0.
+[Apache-2.0](LICENSE).

@@ -31,7 +31,7 @@ reCAPTCHA refuses them (see `try-break-report.json`), so this is the only record
 called four household and family members the person's own, so they were hidden. The fix, the same day: Gemini Nano may
 say an entry is not the person's, never that it is (`extension/src/scan/rules.js` merge; `tests/rules.test.mjs`).
 
-## November 24, 2026: recorded again for the video (`tools/record-break.mjs`, Chrome with Gemini Nano)
+## November 24, 2026: recorded again (Chrome with Gemini Nano)
 
 The reader was made stricter on November 23 (it skips anything on a page that is not visible), so code alone now reads
 fewer of the changed pages than on November 22. The page's own result lines, all four changes at once:
@@ -45,3 +45,14 @@ fewer of the changed pages than on November 22. The page's own result lines, all
 The same day, the panel opened on its own address (not inside try.html) was found to read 0 of 12 pages: with no scan
 view beside it, it only parsed each page, and the reader skips what is not laid out. It now reads them in a frame of
 its own. The Try page was not affected.
+
+## November 28, 2026: recorded again (Chrome with Gemini Nano)
+
+The page's own result lines, with all four changes at once. Gemini Nano's count differs from run to run; what it
+cannot read is listed, never shown as empty.
+
+- Without the fix: "Pages changed: all four at once. The code reader read 3 of 12 checks. Gemini Nano, on this device,
+  read 7 more that the code could not. 2 could not be read, so they are listed under “Not checked” rather than shown as
+  empty."
+- With the fix: "Pages changed: all four at once, with the fix fetched from Remote Config. The code reader read 12 of 12
+  checks."

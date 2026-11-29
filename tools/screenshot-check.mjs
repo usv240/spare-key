@@ -1,4 +1,4 @@
-// Verifies the phone screenshot reader (TECHNICAL-DESIGN.md section 6.3) on this computer: draws a made-up phone app
+// Verifies the phone screenshot reader on this computer: draws a made-up phone app
 // sharing screen, sends the picture to the extension's offscreen page, and prints what Gemini Nano read from it. The
 // people on it are made up (example.net, 555-01xx). No cloud calls.
 // Usage: node build.mjs && node tools/screenshot-check.mjs

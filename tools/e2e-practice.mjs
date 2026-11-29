@@ -1,6 +1,6 @@
 // End-to-end practice check through the real extension: open the side panel, choose the practice check, start it, and
 // compare the findings with web/practice/pages.mjs EXPECTED. The practice pages are read from the deployed site
-// (https://spare-key-app.web.app/practice/), the same path a judge's copy takes. No cloud calls.
+// (https://spare-key-app.web.app/practice/), the same path a downloaded copy takes. No cloud calls.
 //
 //   node build.mjs && node tools/e2e-practice.mjs            fresh profile, no Gemini Nano (code only)
 //   node tools/e2e-practice.mjs --nano                       the Gemini Nano test profile (code plus Nano)

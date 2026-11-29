@@ -2,7 +2,7 @@
 //   --product   makes the landing page's pictures from the real interface (web/public/img/*.png): the scan view beside
 //               the panel, a finding, and the plan. Made-up practice data only.
 //   (default)   screenshots every site page at 375, 768 and 1440 px in light and dark, for the design review
-//               (.impeccable/review/site/).
+//               (tools/out/review/site/).
 // Usage: node build.mjs && node tools/site-shots.mjs [--product] [--pages=index,try]
 import puppeteer from 'puppeteer-core';
 import { mkdirSync } from 'node:fs';
@@ -63,7 +63,7 @@ try {
   } else {
     const only = (args.find(a => a.startsWith('--pages=')) || '').slice(8);
     const names = only ? only.split(',') : ['index', 'try', 'how-it-works', 'built-with', 'privacy', 'accuracy', 'api', 'plant', 'safety', 'install'];
-    const out = path.resolve('.impeccable/review/site');
+    const out = path.resolve('tools/out/review/site');
     mkdirSync(out, { recursive: true });
     for (const scheme of ['light', 'dark']) {
       await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: scheme }, { name: 'prefers-reduced-motion', value: 'reduce' }]);

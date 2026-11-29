@@ -359,7 +359,7 @@ async function runPractice() {
     // Every entry is already read by code. Gemini only sorts them, which can take minutes on the device, so the person
     // can stop waiting and see the results as code alone sorted them.
     // "Show results now" is always there, and the wait has a limit: a browser that blocks Google's App Check or the
-    // cloud can otherwise leave the sort waiting forever (judge round 12: 417 s and counting). Gemini Nano on the device
+    // cloud can otherwise leave the sort waiting forever (a later review: 417 s and counting). Gemini Nano on the device
     // gets longer, since it is known to take minutes.
     const skipped = new Promise(resolve => { $('skip-sort').onclick = () => resolve('skipped'); });
     const limit = new Promise(resolve => setTimeout(() => resolve('timed_out'), onDevice ? 300000 : 45000));

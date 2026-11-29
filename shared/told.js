@@ -81,7 +81,7 @@ const STILL_THERE = /\bnever (turned|changed|took|signed)\b[^.]*|\b(didn.t|did n
 export function keywordTold(text) {
   const out = { codes: [], living: 'unclear', children_shared: 'unclear' };
   // Sentences, and the parts of a sentence joined by "but" or by "and" before a new subject, so "I removed him from
-  // Life360 but he can still see me on Find My" keeps its second half (judge round 11).
+  // Life360 but he can still see me on Find My" keeps its second half (a later review).
   const sentences = String(text || '').slice(0, TOLD_MAX_CHARS).split(/(?<=[.!?\n])\s+|,?\s+(?=but\b)|,?\s+(?=and (i|he|she|they|we|my|his|her)\b)/i).filter(s => s && !/^(i|he|she|they|we|my|his|her)$/i.test(s));
   for (const s of sentences) {
     if (OVER.test(s) && !/\bnever (turned|changed)\b/i.test(s)) continue;
@@ -100,7 +100,7 @@ export function keywordTold(text) {
 }
 
 // A model answer that names more ways in than this is treated as unread: with the first prompt, Gemini Nano listed all
-// 17 codes for "I moved out last month. No kids.", which names none. Set at 3 first; judge round 11 showed that threw
+// 17 codes for "I moved out last month. No kids.", which names none. Set at 3 first; a later review showed that threw
 // away a right answer of 4 from a person who told a lot, so it is now 5 (more than a quarter of the 17 codes is a list,
 // not a reading). Fixed before the third, fresh statement set was written.
 export const TOLD_MAX_CODES = 5;
@@ -132,7 +132,7 @@ export function cleanTold(answer) {
 export function toldFindings(answer, { existing = [], refStart = 0, howFound = 'reader', words = {} } = {}) {
   // Only a finding the plan will act on counts as already found. One the person marked "Mine" (their own laptop, a
   // sister in Maps) is left out of the plan, so the same kind of way in, told about the other person, must still be
-  // added (judge round 11).
+  // added (a later review).
   const have = new Set(existing.filter(f => f.ownership !== 'mine').map(f => f.code));
   let n = refStart;
   return cleanTold(answer).codes.filter(c => !have.has(c)).map(code => ({

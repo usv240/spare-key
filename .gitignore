@@ -16,3 +16,13 @@ tools/scratch/
 .taste-skill/
 .impeccable/review/
 mcp/node_modules/
+# The demo video and store-picture tools: kept on the builder's computer, not part of the product.
+tools/make-video.mjs
+tools/record-demo.mjs
+tools/record-break.mjs
+tools/record-site.mjs
+tools/android-record.mjs
+tools/android-record-real.mjs
+tools/android-real-clip.mjs
+tools/store-shots.mjs
+.impeccable/

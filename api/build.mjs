@@ -1,4 +1,4 @@
-// The static Steps API (TECHNICAL-DESIGN.md section 12), written into web/dist/api/v1 at build time and served by
+// The static Steps API, written into web/dist/api/v1 at build time and served by
 // Firebase Hosting with open CORS. It takes no input, so it cannot receive personal data, and a static file cannot run
 // up a bill.
 //   GET /api/v1/index.json            every finding code with its title, group, who_can_notice and version

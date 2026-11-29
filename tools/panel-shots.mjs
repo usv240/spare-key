@@ -1,6 +1,6 @@
 // Screenshots of the side panel's screens at the widths Chrome's side panel takes (320, 360, 500 px), light and dark,
 // for the design review (EXPERIENCE.md section 8). Opens the panel page in a tab of a throwaway profile; no cloud calls.
-// Usage: node build.mjs && node tools/panel-shots.mjs [--widths=320,360,500] [--out=.impeccable/review/panel]
+// Usage: node build.mjs && node tools/panel-shots.mjs [--widths=320,360,500] [--out=tools/out/review/panel]
 import puppeteer from 'puppeteer-core';
 import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -9,7 +9,7 @@ import { CHROME } from './chrome-args.mjs';
 
 const args = process.argv.slice(2);
 const widths = ((args.find(a => a.startsWith('--widths=')) || '--widths=320,360,500').slice(9)).split(',').map(Number);
-const out = path.resolve((args.find(a => a.startsWith('--out=')) || '--out=.impeccable/review/panel').slice(6));
+const out = path.resolve((args.find(a => a.startsWith('--out=')) || '--out=tools/out/review/panel').slice(6));
 mkdirSync(out, { recursive: true });
 const profile = mkdtempSync(path.join(tmpdir(), 'sk-shots-'));
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, pipe: true, enableExtensions: true, userDataDir: profile });

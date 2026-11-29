@@ -183,8 +183,7 @@ try {
   try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }); } catch { /* temp */ }
 }
 writeFileSync(path.join(out, 'privacy-report.json'), JSON.stringify(report, null, 2));
-// "Every cloud step on" must mean every cloud step ran: the cloud plan and the two voices both answered (judge round
-// 12: a run where the free tier was busy and the code plan stayed proved less than it claimed). --allow-code-plan
+// "Every cloud step on" must mean every cloud step ran: the cloud plan and the two voices both answered (a later review: a run where the free tier was busy and the code plan stayed proved less than it claimed). --allow-code-plan
 // accepts such a run, for a quick check.
 report.cloudPlan = report.plan?.source === 'cloud';
 report.voicesRan = !!report.plan?.voices;

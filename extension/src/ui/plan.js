@@ -269,7 +269,7 @@ function advocateSection(a) {
 // One folded block per kind of finding, grouped under the service it belongs to.
 // The changes that wait, grouped by what each one gives the other person, most dangerous first: a phone that may be
 // watched, then where you are, your mail, your account, and the rest (the results screen's own order and headings).
-// The person sees which matters most, not which company it is with (judge round 12). Changes to make now keep the
+// The person sees which matters most, not which company it is with (a later review). Changes to make now keep the
 // safety rules' order instead, since R9 puts the mail copying first.
 function byDanger(acts, ctx) {
   const group = a => CODES[a.code || ctx.byRef.get(a.refs[0])?.code]?.group || 'other';
@@ -296,7 +296,7 @@ function nowSection(nows, ctx) {
 }
 
 // On a phone-only plan a screenshot stays on the watched phone (step 1 says so), so "screenshot" becomes "make a record",
-// with another phone or on paper, everywhere else in the plan too (design judge, November 25).
+// with another phone or on paper, everywhere else in the plan too (design review, November 25).
 const recordWords = (text, phoneOnly) => !phoneOnly || !text ? text : text
   .replace(/\bscreenshot (it|them)\b/gi, (_, x) => `make a record of ${x} with another phone or on paper`)
   .replace(/\bscreenshots?\b/gi, 'record');

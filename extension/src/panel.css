@@ -469,7 +469,7 @@ kbd {
 .code-block > .tick { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 12px; font-weight: 600; }
 .done-line { margin: 12px 0 0; font-weight: 600; color: var(--ink); }
 
-/* Every fold shows that it opens: the same chevron as the plan's cards, before the words (design judge, November 25). */
+/* Every fold shows that it opens: the same chevron as the plan's cards, before the words (design review, November 25). */
 .checked-list > summary, .later > summary, .voices > summary, .break-it > summary { gap: 10px; list-style: none; }
 .checked-list > summary::-webkit-details-marker, .later > summary::-webkit-details-marker, .voices > summary::-webkit-details-marker, .break-it > summary::-webkit-details-marker { display: none; }
 .checked-list > summary::before, .later > summary::before, .voices > summary::before, .break-it > summary::before {
