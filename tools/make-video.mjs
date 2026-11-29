@@ -5,7 +5,7 @@
 //   node tools/make-video.mjs [--out=C:/spare-key-data/video-2] [--voice=en-US-AvaNeural] [--rate=+4%]
 // Writes <out>/spare-key-demo.mp4 (1920x1080, 30 fps) and <out>/spare-key-demo.srt.
 import puppeteer from 'puppeteer-core';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -90,7 +90,8 @@ const scenes = [
     parts: [
       { src: 'panel', from: M.finding, to: M.sheet + 0.3, len: 5.5 },                           // Sam's share, and what removing it does
       { src: 'panel', from: M.questions, to: M.plan + 1.2, len: 5 },                            // "not a good time", then the plan
-      { src: 'panel', from: M.plan + 1.2, to: M['plan end'], len: 4.5 },                        // screenshots, an advocate, what waits
+      { src: 'panel', from: M.plan + 1.2, to: M['plan end'], len: 4.5,                          // screenshots, an advocate, what waits
+        over: { note: 'The plan also says where to keep the record: where the other person cannot see it. Eleven safety rules in code check every plan.' } },
       { src: 'panel', from: M['they see'] - 1, to: M['they see'] + 1.5, len: 1.6 },             // "What would they see?" pressed
       { src: 'panel', from: M['they seen'] - 5.5, to: M['they seen'] - 3, len: 2.3 },           // the answer, in its place in the plan
       { src: 'panel', from: M['they seen'] - 1, to: M['they seen'], zoom: ZOOM.theySee,         // what Sam would see, large and held
@@ -155,7 +156,7 @@ const scenes = [
   { key: 'evidence', say: 'Researchers who checked 44 survivors found a risk for 23. In our tests, a plain chatbot said to record settings first in just 7 of 38 situations. Spare Key’s plans do in all 38. Every run is in the repository.',
     parts: [{ slide: 'evidence' }] },
 
-  { key: 'outcome', head: 'Jordan’s plan.', sub: 'Who still has access. What to record. Who to talk to. What waits.',
+  { key: 'outcome', head: 'Jordan’s plan.', sub: 'Who still has access. What to record, and where to keep it. Who to talk to. What waits.',
     say: 'Jordan now knows who still has access, what to record, who to talk to, and which changes should wait.',
     parts: [{ src: 'panel', from: M.plan + 0.3, to: M.plan + 6 }] },
   { key: 'close', hold: 2, say: 'Because leaving should mean leaving digitally, too.', parts: [{ slide: 'close' }] },
@@ -397,8 +398,15 @@ writeFileSync(assFile, [
   '', '[Events]', 'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
   ...srt.map(c => `Dialogue: 0,${assTime(c.a)},${assTime(c.z)},Cap,,0,0,0,,${c.text.replace(/\r?\n/g, ' ')}`),
 ].join('\n'));
+// The voice comes out quiet (its loudest point near -6 dB). One steady gain lifts that point to -1.5 dB, which brings
+// the whole narration to about the loudness video sites play at; nothing is squeezed, so the voice sounds the same.
+// (ffmpeg prints the measurement on its error stream.)
+const measured = spawnSync('ffmpeg', ['-hide_banner', '-i', path.join(work, 'narration.wav'), '-af', 'volumedetect', '-f', 'null', '-'], { encoding: 'utf8' }).stderr.match(/max_volume: (-?[\d.]+) dB/);
+if (!measured) throw new Error('Could not measure how loud the narration is.');
+const peak = parseFloat(measured[1]);
+const gain = Math.max(0, Math.min(9, -1.5 - peak)).toFixed(1);
 ff(['-i', path.join(work, 'joined.mp4'), '-i', path.join(work, 'narration.wav'),
-  '-vf', `ass='${esc(assFile)}':fontsdir='${esc(FONTS)}'`,
+  '-vf', `ass='${esc(assFile)}':fontsdir='${esc(FONTS)}'`, '-af', `volume=${gain}dB`,
   '-c:v', 'libx264', '-threads', '2', '-preset', 'medium', '-crf', '18', '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart',
   path.join(OUT, 'spare-key-demo.mp4')]);
 console.log(`wrote ${path.join(OUT, 'spare-key-demo.mp4')} (${clock.toFixed(1)} s) and ${srtFile}`);
