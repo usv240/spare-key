@@ -30,6 +30,9 @@ codes only. Everything shown uses made-up practice pages. Try it: https://spare-
 
 ## The script below
 
+The current script is [video-script.md](video-script.md): nine scenes, one story. The table below is the first
+hand-written script, kept for the record.
+
 The table is the first hand-written script. The generated video uses the narration in `tools/make-video.mjs`, in this
 order: the problem, the idea (the private pages are read on the device, with no cloud fallback, on purpose), the check,
 the results, a site changing its pages and the Remote Config fix, the plan, "What would they see?", the Android app, what

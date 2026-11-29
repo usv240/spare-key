@@ -1,7 +1,8 @@
 // Builds the demo video from the footage tools/record-demo.mjs saved (the real extension on the practice pages), slides
 // drawn here, and narration with burned-in captions. Every number is from README.md "Results" and docs/evidence/.
 //   voice: edge-tts (Microsoft neural voice; only the narration text below is sent to Microsoft's speech service)
-//   node tools/record-demo.mjs && node tools/make-video.mjs [--out=C:/spare-key-data/video] [--voice=en-US-AvaNeural] [--rate=+4%]
+//   The script is docs/video-script.md. Footage: record-demo.mjs, record-break.mjs, record-site.mjs, android-real-clip.mjs.
+//   node tools/make-video.mjs [--out=C:/spare-key-data/video-2] [--voice=en-US-AvaNeural] [--rate=+4%]
 // Writes <out>/spare-key-demo.mp4 (1920x1080, 30 fps) and <out>/spare-key-demo.srt.
 import puppeteer from 'puppeteer-core';
 import { execFileSync } from 'node:child_process';
@@ -27,65 +28,111 @@ const esc = p => p.replace(/\\/g, '/').replace(':', '\\:');
 const read = f => JSON.parse(readFileSync(f, 'utf8'));
 const M = read(path.join(OUT, 'marks.json'));
 
-// ---- Scenes: narration, and what is on screen. "panel" footage runs from..to (seconds on the recorder's clock). ----
-// "Break the pages first", recorded by tools/record-break.mjs: the numbers in its narration are the page's own result lines.
-const B = M.break || null;
+// ---- The script (docs/video-script.md): one story, Jordan's ---------------------------------------------------------
+// A scene is its narration and its parts. `say` is a string, or strings with a pause between them. A part is a full
+// slide ({ slide }) or footage shown in the frame on the right, beside the scene's heading: { src, from, to } for saved
+// frames (from..to on that recording's clock), or { clip, from, to } for a video file. `len` fixes a part's seconds;
+// parts without it share the time that is left, by how long their footage runs. `hold` adds quiet seconds at the end.
+// Every number said or shown comes from the recording it sits on, or from docs/evidence.
+const B = M.break || null, F = M.fallback || null, P = M.phonecheck || null;
 const num = (line, re) => Number((String(line || '').match(re) || [])[1] || 0);
-const breakSay = B && (() => {
-  const w = B.lines?.without || '';
-  const code = num(w, /code reader read (\d+)/), total = num(w, /read \d+ of (\d+)/), nano = num(w, /read (\d+) more/), not = num(w, /(\d+) could not be read/);
-  return `Sites change their pages. Here every practice page is changed four ways at once. The code reader still reads ${code} of ${total} checks. Gemini Nano reads ${nano} more, on this computer.${not ? ` ${not === 1 ? 'One page it cannot read is' : `The ${not} it cannot read are`} listed as not checked, never as empty.` : ''}`;
+const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen'];
+const word = n => WORDS[n] ?? String(n);
+// "Break the pages first" (tools/record-break.mjs): the page's own result lines.
+const drift = B && (() => {
+  const w = B.lines?.without || '', f = B.lines?.withFix || '';
+  return { code: num(w, /code reader read (\d+)/), total: num(w, /read \d+ of (\d+)/), nano: num(w, /read (\d+) more/), not: num(w, /(\d+) could not be read/), fixed: num(f, /code reader read (\d+)/) };
 })();
-const fixSay = B && (() => {
-  const f = B.lines?.withFix || '';
-  const code = num(f, /code reader read (\d+)/), total = num(f, /read \d+ of (\d+)/);
-  return `Then the fix: new words and places to look, fetched from Firebase Remote Config, with no update to install. The code reads ${code} of ${total} again.`;
-})();
+// The extension recording's own count under "What left this computer": "Requests holding a name ...: 0 of 11".
+// Read from the frames of the take of November 28; look again after a new recording.
+const LEDGER_REQUESTS = 11;
 const PHONE_CLIP = path.join(OUT, 'android-practice.mp4');
 const REAL_PHONE = args.includes('--real-phone');
 const REAL_CLIP = path.join(OUT, 'android-real.mp4');
 const REAL_RUN = read('docs/evidence/android-real.json').runs.at(-1);
 // The rules judge only the first 3:00. The build stops, before the long encode, when the scenes add up to more.
 const MAX_SECONDS = 175;
+// The white frame on the right. The extension's panel is 456 wide and fills the height. A page recorded at 520 wide
+// gets a wider frame, so its words are large enough to read (its top 900 px or so are shown). The phone clips keep
+// their own shape.
+const PANEL_FRAME = { top: 24, height: 1032, width: 456 }, SITE_FRAME = { top: 24, height: 1032, width: 600 }, PHONE_FRAME = { top: 86, height: 907, width: 456 };
+const EMU_CLIP = path.join(OUT, 'android-practice-emu.mp4');
+const site = (src, from, to, len) => ({ src, from, to, len, frame: SITE_FRAME });
+
 const scenes = [
-  { key: 'hook', slide: 'hook',
-    say: 'When someone leaves an abusive partner, that person often still has a way in: a signed-in phone, mail copied to another address, a shared location. And 60 percent of AI chatbot answers to survivors left out critical safety warnings.' },
-  { key: 'hybrid', slide: 'hybrid',
-    say: 'Here is the idea. The settings pages name the other person, so Gemini Nano reads them on the device, with no cloud fallback, on purpose. The cloud gets only codes, and asks the device yes-or-no questions.' },
-  { key: 'safety', panel: [M.safety - 0.5, M.choose + 3], slide: 'side', head: 'Read-only. Quick exit on every screen.', sub: 'Spare Key is a free Chrome extension. It reads your own settings pages and changes nothing.',
-    say: 'Spare Key is a free Chrome extension and Android app. It reads your own settings pages and changes nothing. Quick exit is on every screen.' },
-  { key: 'scan', panel: [M.start - 0.3, M.results + 0.5], tab: 'tab-1', slide: 'side', head: 'Gemini Nano sorts every entry, on this computer.', sub: 'Firebase AI Logic, on-device only: these pages are the private data. Practice pages for a made-up person, Jordan.',
-    say: 'It opens each settings page beside the panel. Code reads it, and Gemini Nano sorts every entry through Firebase AI Logic, in on-device-only mode.' },
-  { key: 'results', panel: [M.results, M['not checked'] + 1], slide: 'side', head: 'What the other person could do, and what they may notice.', sub: 'Each card says what removing it does, from Google\'s own help pages. Anything not read is listed as not checked.',
-    say: 'It lists what it found by what the other person could do, and what they may notice if you remove it, from Google\'s own help pages. Anything it could not read is listed as not checked.' },
-  ...(B ? [
-    { key: 'break', footage: 'break', range: [B['break chosen'] - 0.5, B['break read']], slide: 'side', head: 'Sites change their pages. Gemini Nano reads what code cannot.', sub: 'Every practice page changed four ways at once.', say: breakSay },
-    { key: 'fix', footage: 'break', range: [B['fix chosen'] - 0.5, B['fix read']], slide: 'side', head: 'A fix from Remote Config. No update to install.', sub: 'Fetched by the page from Firebase Remote Config.', say: fixSay },
-  ] : []),
-  { key: 'plan', panel: [M.questions, M['plan end']], slide: 'side', head: 'Screenshots first. Then an advocate. Then changes, at a time that is right for you.', sub: 'Code checks every plan against eleven safety rules, whoever wrote it.',
-    say: 'The plan follows the field\'s advice: screenshots first, then an advocate, and changes they may notice wait. Gemini in the cloud can order it from finding codes, and code checks every plan with eleven safety rules. One of them: if mail is copied to someone else, stop that first, or Google\'s alert emails reach them.' },
-  // "What would they see?": only when the recording has it (tools/record-demo.mjs --nano).
-  ...(M['they see'] && M['they seen'] ? [{ key: 'theysee', panel: [M['they see'] - 1, M['they seen']], slide: 'side', head: 'What would they see?', sub: 'Gemini Nano writes it on this computer, with the other person\'s name. Code checks the words against the company\'s own help page.',
-    say: 'For any step, Gemini Nano writes what the other person would see, with their name. The name is why this runs on the device only. Code checks the words against the company\'s help page.' }] : []),
-  // The Android app on a made-up practice phone. The clip is the emulator's screen (adb screenrecord) unless
-  // --real-phone says it was recorded on a real phone (tools/android-record.mjs): the caption only says "a real phone"
-  // when that is what the clip shows.
-  // When <out>/android-real.mp4 is there (tools/android-real-clip.mjs), the scene is the real check on a real phone,
-  // with the list of apps blurred; its numbers are that phone's latest run in docs/evidence/android-real.json.
-  ...(existsSync(REAL_CLIP) ? [{ key: 'android', clip: REAL_CLIP, range: [0, duration(REAL_CLIP)], slide: 'side', head: 'And the phone itself, on Android.',
-    sub: `A real check on a real phone: ${REAL_RUN.appsWithAccess} apps read, ${REAL_RUN.listed} listed, sorted by Gemini Nano 4 Fast on the phone. The names of the apps are blurred.`,
-    say: `An account check cannot see an app hidden on the phone. So there is an Android app too. On this real phone, Gemini Nano 4 sorts ${REAL_RUN.listed} apps on the phone itself, and only finding types reach the cloud. The app names are blurred here.` }]
-  : existsSync(PHONE_CLIP) ? [{ key: 'android', clip: PHONE_CLIP, range: [41, 100], slide: 'side', head: 'And the phone itself, on Android.',
-    sub: `${REAL_PHONE ? 'A real phone, with Gemini Nano on the phone. ' : ''}A made-up practice phone, so no real app is shown.`,
-    say: `An account check cannot see an app hidden on the phone. So there is an Android app too${REAL_PHONE ? ', here on a real phone' : ''}. Gemini Nano sorts the apps on the phone itself, and the plan follows the same rules. The cloud never sees an app's name.` }] : []),
-  { key: 'hood', panel: [M.hood, M.ledger + 0.5], slide: 'side', head: 'Every request to the cloud, word for word.', sub: 'A test searched every request for the made-up names and addresses: none held one.',
-    say: 'Every request to the cloud is listed word for word. A test searched every one for names and addresses. Zero of twenty-one held one.' },
-  { key: 'gap', slide: 'gap',
-    say: 'We asked a plain chatbot about 38 situations. Only 7 answers said to record the settings before changing anything. Spare Key\'s plans do in all 38.' },
-  { key: 'results-slide', slide: 'numbers',
-    say: 'It finds all 24 planted ways in, with zero silent misses when pages change.' },
-  { key: 'close', slide: 'close',
-    say: 'Spare Key. Find out who still has a key to your accounts, at spare key app dot web dot app. The hotline is always there: 1 800 799 7233.' },
+  { key: 'hook', say: 'Imagine leaving an abusive partner, but they can still see your location, read your mail, or open your accounts. Even changing your password may not be enough. Meet Spare Key.',
+    parts: [{ slide: 'hook' }] },
+
+  { key: 'find', head: 'One check. Thirteen settings pages.',
+    nums: [['13', 'settings pages'], ['24 of 24', 'planted ways in found'], ['0', 'settings changed']],
+    say: 'Meet Jordan, our fictional example. Instead of searching thirteen settings pages, Jordan runs one read-only check. Code reads the pages and Gemini Nano sorts what it finds, on this device. Spare Key finds all 24 planted ways in, including a shared location, forwarded mail, and signed-in devices.',
+    parts: [
+      { src: 'panel', from: M.safety - 0.5, to: M.safety + 3, len: 2.4 },                       // the first screen, Quick exit at the top
+      { src: 'panel', from: M.start - 0.3, to: M.results - 0.5, len: 6.5, tab: 'tab-1', blank: true },   // the pages opening
+      { src: 'panel', from: M.results, to: M.finding + 0.8 },                                   // the results, down to Sam's shared location
+    ] },
+
+  { key: 'moment', head: 'Removing a way in can alert the other person.', note: 'Eleven safety rules in code check every plan.', gap: 0.8, hold: 1.5,
+    say: ['But finding the access is only half the problem. Removing it could alert Sam.',
+      'Jordan says now is not a good time for changes. So Spare Key helps Jordan record what is there, reach an advocate, and delay the changes Sam might notice. Gemini Nano even writes what Sam might see, privately, on this device.'],
+    parts: [
+      { src: 'panel', from: M.finding, to: M.sheet + 0.3, len: 5.5 },                           // Sam's share, and what removing it does
+      { src: 'panel', from: M.questions, to: M.plan + 1.2, len: 5 },                            // "not a good time", then the plan
+      { src: 'panel', from: M.plan + 1.2, to: M['plan end'], len: 5 },                          // screenshots, an advocate, what waits
+      { src: 'panel', from: M['they see'] - 1, to: M['they see'] + 1.5, len: 1.6 },             // "What would they see?" pressed
+      { src: 'panel', from: M['they seen'] - 5.5, to: M['they seen'] },                         // what Sam would see, held
+    ] },
+
+  { key: 'hybrid', head: 'Private pages stay on the device. The cloud gets codes.',
+    sub: '<table class="modes"><tr><td>Pages and names</td><td><code>ONLY_ON_DEVICE</code></td></tr><tr><td>Finding codes</td><td><code>ONLY_IN_CLOUD</code></td></tr><tr><td>Fictional or public text</td><td><code>PREFER_ON_DEVICE</code></td></tr></table>',
+    note: 'App Check on every cloud call. The server checks the inputs again.',
+    say: `This is why Spare Key uses Firebase AI Logic. Private pages stay on the device, with Gemini Nano. Gemini in the cloud orders the plan from finding codes, not names. ${word(LEDGER_REQUESTS).replace(/^./, c => c.toUpperCase())} requests in this run. Not a single name. For fictional or public text, the same call falls back to the cloud when a device has no Gemini Nano.`,
+    parts: [
+      { src: 'panel', from: M.hood + 0.4, to: M.hood + 4.5, len: 6 },                           // where each step runs
+      { src: 'panel', from: M.ledger - 3.3, to: M.ledger - 0.15 },                               // what left this computer, a request open
+      ...(F ? [site('fallback', F['start screen'], F.started, 2.6), site('fallback', F['sorted line'] - 0.6, F.end, 3.6)] : []),   // no Nano: the cloud sorts
+    ] },
+
+  ...(drift ? [{ key: 'change', head: 'Websites change. Spare Key adapts.',
+    nums: [[`${drift.code} of ${drift.total}`, 'code alone'], [`${drift.code + drift.nano} of ${drift.total}`, 'with Gemini Nano'], [`${drift.fixed} of ${drift.total}`, 'after the fix']],
+    note: `AI recovers what code cannot.${drift.not ? ` The ${drift.not} it could not read ${drift.not === 1 ? 'is' : 'are'} listed as not checked.` : ''}`,
+    say: `When websites change, readers break. Here, code reads only ${word(drift.code)} checks. Gemini Nano recovers ${word(drift.nano)} more, entirely on the device. ${drift.not ? `The remaining ${word(drift.not)} ${drift.not === 1 ? 'is' : 'are'} marked not checked. ` : ''}A fix fetched from Firebase Remote Config restores all ${word(drift.fixed)}, without an app update.`,
+    parts: [
+      site('break', B['break chosen'] - 0.5, B['break chosen'] + 3, 2.5),                       // all four changes chosen
+      site('break', B['break chosen'] + 3, B['break results'] - 0.5, 2),                        // the check, passed quickly
+      site('break', B['break results'] + 0.4, B['break read'], 5.5),                            // the result line, with what was not read
+      site('break', B['fix chosen'] - 0.5, B['fix chosen'] + 2, 2),                             // the fix ticked
+      site('break', B['fix chosen'] + 2, B['fix results'] - 0.5, 1.5),
+      site('break', B['fix results'] + 0.4, B['fix read']),                                     // every check read again
+    ] }] : []),
+
+  // The phone. With <out>/android-real.mp4 (tools/android-real-clip.mjs) it is the real check on a real phone, the
+  // list of apps blurred, with that phone's numbers from docs/evidence/android-real.json. Otherwise it is the made-up
+  // practice phone, and "a real phone" is said only with --real-phone.
+  ...(existsSync(REAL_CLIP) ? [{ key: 'phone', head: 'The same check, on the phone itself.',
+    nums: [[String(REAL_RUN.appsWithAccess), 'apps with special access read'], [String(REAL_RUN.listed), 'listed for review'], ['Nano 4 Fast', 'Gemini Nano, on the phone']],
+    note: 'App names blurred for privacy.',
+    say: `But what about the phone itself? On this real Android phone, Spare Key lists ${word(REAL_RUN.listed)} apps for review, from the special access each one holds. Gemini Nano 4 sorts them on the phone, and only finding types reach the cloud. The same plan rules apply.`,
+    parts: [{ clip: REAL_CLIP, from: 0, to: duration(REAL_CLIP), frame: PHONE_FRAME },
+      // The practice phone's plan (tools/android-record.mjs on the emulator), cropped to the real clip's shape.
+      ...(existsSync(EMU_CLIP) ? [{ clip: EMU_CLIP, from: 94.6, to: 98.4, len: 3.6, frame: PHONE_FRAME, crop: 'crop=1080:2187:0:112',
+        over: { nums: null, note: 'The plan, on the practice phone: a made-up example, so no real app is shown.' } }] : [])] }]
+  : existsSync(PHONE_CLIP) ? [{ key: 'phone', head: 'The same check, on the phone itself.', note: `${REAL_PHONE ? 'A real phone. ' : ''}A made-up practice phone, so no real app is shown.`,
+    say: `But what about the phone itself? The Android app${REAL_PHONE ? ', here on a real phone,' : ''} sorts the apps with Gemini Nano on the phone, and the cloud never sees an app’s name. The same plan rules apply.`,
+    parts: [{ clip: PHONE_CLIP, from: 41, to: 100, frame: PHONE_FRAME }] }] : []),
+
+  ...(P ? [{ key: 'anyphone', head: 'No Gemini Nano? Still useful.',
+    sub: `The step-by-step phone check, for iPhone or Android.${P.requestsAfterLoad === 0 ? ' Requests sent after the page loaded: 0.' : ''}`,
+    say: 'Even without Gemini Nano, the step-by-step phone check makes a plan right in the browser, and sends your answers nowhere.',
+    parts: [site('phonecheck', P.start + 0.5, P['iphone chosen'] + 1.2, 2.2), site('phonecheck', P.answered - 2.5, P.answered, 1.6), site('phonecheck', P.plan - 0.6, P.end)] }] : []),
+
+  { key: 'evidence', say: 'Researchers who checked 44 survivors found a risk for 23. In our tests, a plain chatbot said to record settings first in just 7 of 38 situations. Spare Key’s plans do in all 38. Every run is in the repository.',
+    parts: [{ slide: 'evidence' }] },
+
+  { key: 'outcome', head: 'Jordan’s plan.', sub: 'Who still has access. What to record. Who to talk to. What waits.',
+    say: 'Jordan now knows who still has access, what to record, who to talk to, and which changes should wait.',
+    parts: [{ src: 'panel', from: M.plan + 0.3, to: M.plan + 6 }] },
+  { key: 'close', hold: 2, say: 'Because leaving should mean leaving digitally, too.', parts: [{ slide: 'close' }] },
 ];
 
 // ---- Slides -------------------------------------------------------------------------------------------------------
@@ -103,77 +150,78 @@ h1 { font-size: 68px; line-height: 1.08; font-weight: 700; letter-spacing: -0.02
 code { font-family: Atkinson; font-weight: 700; font-size: 0.82em; background: var(--tint); color: var(--accent); padding: 4px 10px; border-radius: 6px; }
 `;
 const key = '<svg viewBox="0 0 24 24" fill="none" stroke="#2F5D50" stroke-width="2.4" stroke-linecap="round"><circle cx="7.5" cy="12" r="4.5"/><path d="M12 12h10M18 12v4M21 12v3"/></svg>';
-// The left side of a panel scene: a headline over the space the footage does not use (the panel sits on the right).
-const side = (head, sub) => `<style>${base}
-.slide { right: 640px; padding: 96px 80px 200px 140px; }
-h1 { font-size: 60px; }
-.lede { font-size: 30px; }
-.frame { position: absolute; right: 120px; top: 24px; width: 456px; height: 1032px; border-radius: 18px; background: var(--surface); box-shadow: 0 18px 50px rgba(31,35,40,.16); }
-</style><div class="frame"></div><div class="slide"><div class="brand">${key}Spare Key</div><h1 style="margin-top:36px">${head || ''}</h1>${sub ? `<p class="lede">${sub}</p>` : ''}</div>`;
+// The left side of a footage part: the scene's heading, its numbers and a small note, over the space the footage does
+// not use. The footage sits on the right, in a white frame of its own shape. `blank` leaves the left side empty, for a
+// part that puts the scan tab there.
+const side = ({ head, sub, nums, note }, frame, blank) => `<style>${base}
+.slide { right: ${frame.width + 184}px; padding: 96px 60px 200px 140px; }
+h1 { font-size: ${frame.width > 500 ? 54 : 60}px; }
+.lede { font-size: 29px; line-height: 1.5; }
+.nums { display: grid; grid-template-columns: repeat(${(nums || []).length || 1}, 1fr); gap: 22px; margin-top: 40px; }
+.num { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 24px 26px; }
+.num b { display: block; font-size: ${frame.width > 500 ? 50 : 58}px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; color: var(--accent); white-space: nowrap; }
+.num span { display: block; font-size: 23px; line-height: 1.35; color: var(--ink-2); margin-top: 12px; }
+.note { font-size: 25px; line-height: 1.45; color: var(--ink-2); margin: 30px 0 0; }
+.modes { border-collapse: collapse; margin-top: 4px; font-size: 29px; }
+.modes td { padding: 9px 26px 9px 0; }
+.frame { position: absolute; right: 120px; top: ${frame.top}px; width: ${frame.width}px; height: ${frame.height}px; border-radius: 18px; background: var(--surface); box-shadow: 0 18px 50px rgba(31,35,40,.16); }
+</style><div class="frame"></div>${blank ? '' : `<div class="slide"><div class="brand">${key}Spare Key</div><h1 style="margin-top:36px">${head || ''}</h1>${sub ? `<div class="lede">${sub}</div>` : ''}${nums ? `<div class="nums">${nums.map(([n, t]) => `<div class="num"><b>${n}</b><span>${t}</span></div>`).join('')}</div>` : ''}${note ? `<p class="note">${note}</p>` : ''}</div>`}`;
 const SLIDES = {
-  gap: `<style>${base}
-.row { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 64px; max-width: 1500px; }
-.c { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 38px; }
-.c.us { border: 2px solid var(--accent); }
-.n { font-size: 112px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
-.c .n { color: var(--ink-2); } .c.us .n { color: var(--accent); }
-.t { font-size: 28px; line-height: 1.4; color: var(--ink-2); margin-top: 18px; }
-</style><div class="slide"><h1>Screenshots first, before any change.</h1>
-<p class="lede">The field's first rule. Our test: 38 made-up situations, the same Gemini model.</p>
-<div class="row">
-<div class="c"><div class="n">7 of 38</div><div class="t">answers from a plain chatbot said to record the settings before changing anything. 14 said something risky.</div></div>
-<div class="c us"><div class="n">38 of 38</div><div class="t">plans Spare Key shows start with the screenshots, and warn that a change may be noticed.</div></div>
-</div></div>`,
   hook: `<style>${base}
-.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 70px; max-width: 1500px; }
-.fact { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 34px 38px; }
-.n { font-size: 96px; font-weight: 800; letter-spacing: -0.03em; color: var(--accent); line-height: 1; }
-.t { font-size: 27px; line-height: 1.4; color: var(--ink-2); margin-top: 14px; }
-.cite { font-size: 20px; color: var(--ink-2); margin-top: 16px; }
+h1 { font-size: 104px; }
+.q { font-size: 64px; font-weight: 700; color: var(--accent); margin-top: 22px; letter-spacing: -0.01em; }
+.still { display: flex; gap: 22px; margin-top: 70px; }
+.chip { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 24px 30px; font-size: 32px; font-weight: 700; }
+.chip span { display: block; font-size: 24px; font-weight: 400; color: var(--ink-2); margin-top: 6px; }
 </style><div class="slide"><div class="brand">${key}Spare Key</div>
-<h1 style="margin-top:40px">Who still has a key to your accounts?</h1>
-<div class="facts">
-<div class="fact"><div class="n">60%</div><div class="t">of AI chatbot answers to 193 real survivor questions left out critical safety warnings.</div><div class="cite">NYU Tandon, USENIX Security 2026</div></div>
-<div class="fact"><div class="n">3</div><div class="t">dedicated tech-abuse clinics in the US, to the researchers' knowledge.</div><div class="cite">Same study</div></div>
+<h1 style="margin-top:44px">You left.</h1>
+<div class="q">Did they lose access?</div>
+<div class="still">
+<div class="chip">Your location<span>still shared</span></div>
+<div class="chip">Your mail<span>still copied</span></div>
+<div class="chip">Your account<span>still signed in</span></div>
 </div></div>`,
-  hybrid: `<style>${base}
-.cols { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 28px; margin-top: 60px; }
-.col { border-radius: 16px; padding: 34px 34px 38px; display: flex; flex-direction: column; gap: 16px; }
-.dev { background: var(--surface); border: 2px solid var(--accent); }
-.cloud { background: #EEF1F6; }
-.hyb { background: var(--surface); border: 1px solid var(--line); }
-.what { font-size: 34px; font-weight: 700; }
-.how { font-size: 24px; line-height: 1.45; color: var(--ink-2); }
-</style><div class="slide"><h1>The private pages never leave the computer. The cloud sees codes.</h1>
-<p class="lede">Firebase AI Logic, all three ways it can run.</p>
-<div class="cols">
-<div class="col dev"><code>ONLY_ON_DEVICE</code><div class="what">Gemini Nano</div><div class="how">Sorts every entry, and reads a page the code could not. No cloud fallback, on purpose.</div></div>
-<div class="col cloud"><code>ONLY_IN_CLOUD</code><div class="what">Gemini</div><div class="how">Orders the plan from finding codes. Asks the device <b>ask_device</b>, which answers in yes or no.</div></div>
-<div class="col hyb"><code>PREFER_ON_DEVICE</code><div class="what">Either</div><div class="how">Public text only: "Say it more simply", the practice screenshot. Device first, cloud if needed.</div></div>
-</div><p class="lede" style="font-size:26px;margin-top:34px">Page readers and fixes ship through Remote Config, with no store update. App Check guards the cloud.</p></div>`,
-  numbers: `<style>${base}
-.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px; margin-top: 64px; }
-.c { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 34px; }
-.n { font-size: 84px; font-weight: 800; letter-spacing: -0.03em; color: var(--accent); line-height: 1; }
-.t { font-size: 25px; line-height: 1.42; color: var(--ink-2); margin-top: 16px; }
-</style><div class="slide"><h1>Measured, and every run is in the repository.</h1>
-<div class="grid">
-<div class="c"><div class="n">24 of 24</div><div class="t">planted ways in found on the practice pages, with code alone and with Gemini Nano.</div></div>
-<div class="c"><div class="n">0</div><div class="t">silent misses when the pages change (24 on the first, blind run). A page it cannot read is listed as not checked.</div></div>
-<div class="c"><div class="n">0 of 21</div><div class="t">requests to the cloud held a name, address, phone number or device.</div></div>
-</div><p class="lede" style="font-size:26px">Plus one real account, read only: 5 of 12 checks needed a fix; after the fixes, every check it could read matches the page.</p></div>`,
+  evidence: `<style>${base}
+.row { display: grid; grid-template-columns: 1fr 1.55fr; gap: 36px; margin-top: 50px; max-width: 1640px; }
+.c { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 34px 38px; }
+.c.us { border: 2px solid var(--accent); }
+.k { font-size: 22px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); }
+.n { font-size: 96px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; margin-top: 18px; }
+.t { font-size: 26px; line-height: 1.42; color: var(--ink-2); margin-top: 14px; }
+.cite { font-size: 21px; color: var(--ink-2); margin-top: 14px; }
+.bar { display: grid; grid-template-columns: 250px 1fr 190px; align-items: center; gap: 22px; margin-top: 22px; font-size: 28px; }
+.track { height: 40px; border-radius: 8px; background: #ECE7DD; overflow: hidden; }
+.fill { height: 100%; border-radius: 8px; background: var(--ink-2); }
+.us .fill.sk { background: var(--accent); }
+.bar b { font-size: 46px; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; }
+.bar.sk b { color: var(--accent); }
+.zero { margin-top: 26px; padding-top: 22px; border-top: 1px solid var(--line); font-size: 25px; color: var(--ink-2); }
+.zero b { color: var(--accent); font-size: 34px; }
+.foot { font-size: 23px; line-height: 1.45; color: var(--ink-2); margin: 28px 0 0; max-width: 1640px; }
+</style><div class="slide"><h1>A real problem. Measured results.</h1>
+<div class="row">
+<div class="c"><div class="k">The problem</div><div class="n">23 of 44</div><div class="t">survivors had a real risk on their devices or accounts when a clinic team checked them.</div><div class="cite">Havron and others, USENIX Security 2019</div></div>
+<div class="c us"><div class="k">Plans that start with a record of the settings</div>
+<div class="bar"><span>A plain chatbot</span><div class="track"><div class="fill" style="width:${(7 / 38 * 100).toFixed(1)}%"></div></div><b>7 of 38</b></div>
+<div class="bar sk"><span>Spare Key</span><div class="track"><div class="fill sk" style="width:100%"></div></div><b>38 of 38</b></div>
+<div class="zero"><b>0 of 21</b> test requests to the cloud held a name, email, phone number, device or place.</div></div>
+</div>
+<p class="foot">Tests on made-up situations. The chatbot’s answers were read against a written rubric by an AI reviewer. This measures one step of a plan, not how things turn out for a person. Review by advocates and survivors is the next step.</p></div>`,
   close: `<style>${base}
 .slide { justify-content: center; }
-.big { display: flex; align-items: center; gap: 28px; font-size: 92px; font-weight: 800; letter-spacing: -0.02em; }
-.big svg { width: 92px; height: 92px; }
-.links { margin-top: 44px; font-size: 36px; line-height: 1.6; color: var(--ink-2); }
+.big { display: flex; align-items: center; gap: 24px; font-size: 54px; font-weight: 800; letter-spacing: -0.01em; }
+.big svg { width: 60px; height: 60px; }
+h1 { font-size: 88px; margin-top: 36px; max-width: 1500px; }
+.links { margin-top: 40px; font-size: 34px; line-height: 1.6; color: var(--ink-2); }
 .links b { color: var(--ink); }
-.hot { margin-top: 40px; display: inline-block; background: var(--caution-bg); color: var(--caution); font-size: 30px; font-weight: 700; padding: 16px 24px; border-radius: 12px; }
+.hot { margin-top: 36px; display: inline-block; background: var(--caution-bg); color: var(--caution); font-size: 30px; font-weight: 700; padding: 16px 24px; border-radius: 12px; }
 </style><div class="slide"><div class="big">${key}Spare Key</div>
-<div class="links">Find out who still has a key to your accounts.<br>Try the practice check: <b>spare-key-app.web.app</b><br>Built with Firebase AI Logic hybrid inference</div>
+<h1>Leaving should mean leaving digitally, too.</h1>
+<div class="links">Free. Read-only. Chrome and Android.<br><b>spare-key-app.web.app</b><br>Built with Firebase AI Logic</div>
 <div><span class="hot">National Domestic Violence Hotline: 1-800-799-7233</span></div></div>`,
 };
-for (const s of scenes) if (s.slide === 'side') SLIDES[`side-${s.key}`] = side(s.head, s.sub);
+// One side slide for each footage part.
+for (const s of scenes) s.parts.forEach((p, i) => { if (!p.slide) { p.frame ||= PANEL_FRAME; p.bg = `side-${s.key}-${i}`; SLIDES[p.bg] = side({ ...s, ...(p.over || {}) }, p.frame, p.blank); } });
 
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--allow-file-access-from-files'] });
 try {
@@ -195,14 +243,15 @@ try {
 const vf = `fps=${FPS},scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p`;
 const ENC = ['-c:v', 'libx264', '-threads', '2', '-preset', 'veryfast', '-crf', '17', '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709'];
 
-// ---- Footage: a 30 fps clip from saved frames, from..to on the recorder's clock, stretched or squeezed to `dur`. ------
+// ---- Footage: a 30 fps clip from saved frames, from..to on the recorder's clock, squeezed to `dur` when it runs longer
+// and held on its last frame when it runs shorter. --------------------------------------------------------------------
 function footage(name, from, to, dur, out) {
   const frames = read(path.join(OUT, name, 'frames.json'));
   const speed = Math.max(1, (to - from) / dur);
   const lines = [];
   let last = null;
   for (let i = 0; i < Math.ceil(dur * FPS); i++) {
-    const t = from + (i / FPS) * speed;
+    const t = Math.min(to, from + (i / FPS) * speed);
     const f = frames.filter(x => x.t <= t).pop() || frames[0];
     if (last && last.file === f.file) last.n++; else lines.push(last = { file: f.file, n: 1 });
   }
@@ -212,54 +261,89 @@ function footage(name, from, to, dur, out) {
   return speed;
 }
 
+// One part of a scene, as a 1920 x 1080 clip of `len` seconds.
+function partClip(s, p, i, len) {
+  const out = path.join(work, `${s.key}-${i}.mp4`);
+  if (p.slide) { ff(['-loop', '1', '-i', path.join(work, `slide-${p.slide}.png`), '-vf', vf, '-t', String(len), ...ENC, out]); return out; }
+  const pv = path.join(work, `${s.key}-${i}-panel.mp4`);
+  let speed;
+  if (p.clip) {
+    // A recorded video, squeezed to the part's length. A screen recording is already limited range, unlike the saved
+    // frames, so it is not converted again.
+    speed = Math.max(1, (p.to - p.from) / len);
+    ff(['-ss', String(p.from), '-t', String(p.to - p.from), '-i', p.clip, '-vf', `${p.crop ? `${p.crop},` : ''}setpts=PTS/${speed.toFixed(4)},fps=${FPS},scale=in_range=tv:out_range=tv:out_color_matrix=bt709,format=yuv420p`, '-t', String(len), '-an', ...ENC, pv]);
+  } else speed = footage(p.src, p.from, p.to, len, pv);
+  const inputs = ['-loop', '1', '-i', path.join(work, `slide-${p.bg}.png`), '-i', pv];
+  // The footage goes inside the white frame on the right, 8 px in from its edge.
+  const fw = p.frame.width - 16;
+  let graph = `[1:v]scale=${fw}:-2,crop=${fw}:min(ih\\,${p.frame.height - 16}):0:0[p];[0:v]format=gbrp[bg];[bg][p]overlay=${W - 120 - p.frame.width + 8}:${p.frame.top + 8}:format=gbrp`;
+  if (p.tab) {
+    const tv = path.join(work, `${s.key}-${i}-tab.mp4`);
+    footage(p.tab, Math.max(p.from, M[p.tab] || 0), p.to, len, tv);
+    inputs.push('-i', tv);
+    // Above the captions, which sit at the bottom left.
+    graph += `[a];[2:v]scale=1140:-2[t];[a][t]overlay=110:40:format=gbrp`;
+  }
+  // Top left, clear of the frame and the captions: footage that runs faster than real time says so.
+  const label = speed >= 1.5 ? `,drawtext=fontfile='${esc(path.join(FONTS, 'AtkinsonHyperlegibleNext.ttf'))}':text='Shown at ${Math.round(speed * 10) / 10}x speed':x=140:y=44:fontsize=24:fontcolor=0x4A5058` : '';
+  ff([...inputs, '-filter_complex', `${graph}${label},${vf}`, '-t', String(len), '-an', ...ENC, out]);
+  return out;
+}
+
 // ---- Narration, then each scene cut to it -------------------------------------------------------------------------
 const srt = [];
 let clock = 0;
 const clips = [];
 const stamp = s => { const ms = Math.round(s * 1000); return `${String(Math.floor(ms / 3600000)).padStart(2, '0')}:${String(Math.floor(ms / 60000) % 60).padStart(2, '0')}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')},${String(ms % 1000).padStart(3, '0')}`; };
 const parseSrt = text => text.trim().split(/\r?\n\r?\n/).map(b => { const l = b.split(/\r?\n/); const [a, z] = l[1].split(' --> ').map(t => { const [hh, mm, rest] = t.split(':'); const [ss, ms] = rest.split(/[,.]/); return +hh * 3600 + +mm * 60 + +ss + +ms / 1000; }); return { a, z, text: l.slice(2).join(' ') }; });
+// Captions show what is written, not how it is said.
+const written = t => t.replace(/spare key app dot web dot app/gi, 'spare-key-app.web.app').replace(/\b1 800 799 7233\b/g, '1-800-799-7233').replace(/\byes or no\b/g, 'yes-or-no');
 for (const s of scenes) {
-  const mp3 = path.join(work, `${s.key}.mp3`), sub = path.join(work, `${s.key}.srt`);
-  run('edge-tts', ['--voice', VOICE, `--rate=${RATE}`, '--text', s.say, '--write-media', mp3, '--write-subtitles', sub]);
-  const D = +(duration(mp3) + 0.8).toFixed(2);
-  // Captions show what is written, not how it is said.
-  const written = t => t.replace(/spare key app dot web dot app/gi, 'spare-key-app.web.app').replace(/\b1 800 799 7233\b/g, '1-800-799-7233').replace(/\byes or no\b/g, 'yes-or-no');
-  for (const c of parseSrt(readFileSync(sub, 'utf8'))) srt.push({ a: clock + c.a, z: clock + c.z, text: written(c.text) });
-  const clip = path.join(work, `${s.key}.mp4`);
-  if (s.panel || s.range) {
-    const bg = path.join(work, `slide-side-${s.key}.png`);
-    const pv = path.join(work, `${s.key}-panel.mp4`);
-    const [from, to] = s.panel || s.range;
-    let speed;
-    if (s.clip) {
-      // A recorded clip, squeezed to the narration's length.
-      speed = Math.max(1, (to - from) / D);
-      // A screen recording is already limited range, unlike the saved frames, so it is not converted again.
-      ff(['-ss', String(from), '-t', String(to - from), '-i', s.clip, '-vf', `setpts=PTS/${speed.toFixed(4)},fps=${FPS},scale=in_range=tv:out_range=tv:out_color_matrix=bt709,format=yuv420p`, '-t', String(D), '-an', ...ENC, pv]);
-    } else speed = footage(s.panel ? 'panel' : s.footage, from, to, D, pv);
-    const inputs = ['-loop', '1', '-i', bg, '-i', pv];
-    // The panel sits in the white frame on the right (456 x 1032 at 1344, 24).
-    let graph = `[1:v]scale=440:-2,crop=440:min(ih\\,1016):0:0[p];[0:v]format=gbrp[bg];[bg][p]overlay=1352:32:format=gbrp`;
-    if (s.tab) {
-      const tv = path.join(work, `${s.key}-tab.mp4`);
-      footage(s.tab, Math.max(s.panel[0], M[s.tab] || 0), s.panel[1], D, tv);
-      inputs.push('-i', tv);
-      // Above the captions, which sit at the bottom left.
-      graph += `[a];[2:v]scale=1140:-2[t];[a][t]overlay=110:40:format=gbrp`;
-    }
-    // Top left, clear of the panel frame and the captions.
-    const label = speed >= 1.5 ? `,drawtext=fontfile='${esc(path.join(FONTS, 'AtkinsonHyperlegibleNext.ttf'))}':text='Shown at ${Math.round(speed * 10) / 10}x speed':x=140:y=44:fontsize=24:fontcolor=0x4A5058` : '';
-    ff([...inputs, '-filter_complex', `${graph}${label},${vf}`, '-t', String(D), '-an', ...ENC, clip]);
-  } else {
-    ff(['-loop', '1', '-i', path.join(work, `slide-${s.slide}.png`), '-vf', vf, '-t', String(D), ...ENC, clip]);
-  }
+  // The words, one sound file for each stretch, with the pause between them.
+  const says = Array.isArray(s.say) ? s.say : [s.say];
+  const gap = s.gap ?? 0.7;
+  let at = 0;
+  const pieces = [];
+  says.forEach((text, i) => {
+    const mp3 = path.join(work, `${s.key}-say${i}.mp3`), sub = path.join(work, `${s.key}-say${i}.srt`), wav = path.join(work, `${s.key}-say${i}.wav`);
+    run('edge-tts', ['--voice', VOICE, `--rate=${RATE}`, '--text', text, '--write-media', mp3, '--write-subtitles', sub]);
+    const d = duration(mp3), last = i === says.length - 1;
+    for (const c of parseSrt(readFileSync(sub, 'utf8'))) srt.push({ a: clock + at + c.a, z: clock + at + c.z, text: written(c.text) });
+    ff(['-i', mp3, '-af', `apad=whole_dur=${(d + (last ? 0 : gap)).toFixed(3)}`, '-ar', '48000', '-ac', '2', wav]);
+    pieces.push(wav);
+    at += d + (last ? 0 : gap);
+  });
+  const D = +(at + 0.8 + (s.hold || 0)).toFixed(2);
   const wav = path.join(work, `${s.key}.wav`);
-  ff(['-i', mp3, '-af', `apad=whole_dur=${D}`, '-ar', '48000', '-ac', '2', wav]);
+  const sayList = path.join(work, `${s.key}-say.txt`);
+  writeFileSync(sayList, pieces.map(p => `file '${p.replace(/\\/g, '/')}'`).join('\n'));
+  ff(['-f', 'concat', '-safe', '0', '-i', sayList, '-af', `apad=whole_dur=${D}`, '-ar', '48000', '-ac', '2', wav]);
+
+  // The parts: fixed lengths first, the rest shared by how long each part's footage runs. The last part takes what is
+  // left over, so the scene is exactly as long as its narration.
+  const fixed = s.parts.reduce((n, p) => n + (p.len || 0), 0);
+  const open = s.parts.filter(p => !p.len);
+  if (fixed > D - 1.5 * open.length) throw new Error(`Scene "${s.key}": its parts need ${fixed.toFixed(1)} s and its narration runs ${D.toFixed(1)} s. Shorten a part or lengthen the words.`);
+  const weight = p => p.slide ? 1 : Math.max(1, p.to - p.from);
+  const total = open.reduce((n, p) => n + weight(p), 0);
+  let used = 0;
+  const lens = s.parts.map((p, i) => {
+    const len = i === s.parts.length - 1 ? D - used : +(p.len || (D - fixed) * weight(p) / total).toFixed(2);
+    used += len;
+    return +len.toFixed(2);
+  });
+  const made = s.parts.map((p, i) => partClip(s, p, i, lens[i]));
+  const clip = path.join(work, `${s.key}.mp4`);
+  if (made.length === 1) ff(['-i', made[0], '-c', 'copy', clip]);
+  else {
+    const list = path.join(work, `${s.key}-parts.txt`);
+    writeFileSync(list, made.map(m => `file '${m.replace(/\\/g, '/')}'`).join('\n'));
+    ff(['-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', clip]);
+  }
   clips.push({ clip, wav });
   clock += D;
-  console.log(`${s.key.padEnd(14)} ${D.toFixed(1)} s`);
+  console.log(`${s.key.padEnd(10)} ${D.toFixed(1).padStart(5)} s   parts ${lens.map(l => l.toFixed(1)).join(' + ')}`);
 }
-
 if (clock > MAX_SECONDS) throw new Error(`The scenes add up to ${clock.toFixed(1)} s, over the ${MAX_SECONDS} s limit (the rules judge only the first 3:00). Shorten a scene's words and run again.`);
 
 // ---- Join, then burn in the captions -------------------------------------------------------------------------------
