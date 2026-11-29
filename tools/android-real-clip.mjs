@@ -23,34 +23,50 @@ const CH = H - TOP - BOTTOM;
 const blurFrom = marks.a.results.blurFrom - TOP;   // in the cropped picture
 const crop = `crop=${W}:${CH}:0:${TOP}`;
 const out = 'scale=720:-2,fps=30,format=yuv420p';
-// A mark's time is on the recorder's clock; the recording stops just after its last mark, which ties the two together.
+// A mark's time is on the recorder's clock. The recording starts about a second after that clock does, and a mark is
+// written only once its screen is certainly showing (the screen is there a little before the mark and stays until
+// after the "end" mark), so each cut sits inside its two marks with room to spare. The file's own length cannot tie
+// the clocks together: screenrecord writes no frames while the screen is still, so a file ends at its last change.
 const file = p => path.join(RAW, `android-real-${p}.mp4`);
-const offset = {};
-for (const p of ['a', 'b']) { const last = Object.values(marks[p]).at(-1).t; offset[p] = last + 0.3 - duration(file(p)); }
-const at = (p, name) => marks[p][name].t - offset[p];
+const START = 0.9;
+const at = (p, name) => marks[p][name].t - START;
 const clean = (p, ...names) => names.every(n => marks[p][n]?.clean !== false);
-const mid = (p, from, to, len) => { const c = (at(p, from) + at(p, to)) / 2; return [c - len / 2, c + len / 2]; };
-// [part, from, to, blur the list of apps?]
+// [part, from, to, how]: 'blur' blurs the list of apps; 'empty' is checked afterwards to hold nothing where the list
+// of apps would be, so a cut that ran on into the results can never be used.
 const cuts = [
-  clean('a', 'nano line', 'nano line end') && ['a', at('a', 'nano line') + 0.3, at('a', 'nano line end') - 0.6, false],   // "Gemini Nano is ready on this phone"
-  clean('a', 'check started', 'results') && ['a', ...mid('a', 'check started', 'results', 4.5), false],                  // Gemini Nano sorting the apps, n of 14
-  clean('a', 'results', 'results end') && ['a', at('a', 'results') + 0.4, at('a', 'results end') - 0.6, true],             // the summary; the apps below it blurred
-  clean('b', 'hood', 'hood end') && ['b', Math.max(0.5, at('b', 'hood')), at('b', 'hood end') - 0.5, false],               // where each step runs
-  clean('b', 'left', 'left end') && ['b', at('b', 'left') + 0.5, at('b', 'left end') - 0.8, false],                        // the real request, word for word
-  clean('b', 'did', 'did end') && ['b', at('b', 'did') + 0.5, at('b', 'did end') - 1.2, false],                            // its log of this run, as counts
+  clean('a', 'nano line', 'nano line end') && ['a', at('a', 'nano line') + 0.3, at('a', 'nano line end') - 0.6, ''],        // "Gemini Nano is ready on this phone"
+  clean('a', 'check started', 'results') && ['a', at('a', 'check started') + 2.0, at('a', 'check started') + 6.5, 'empty'], // Gemini Nano sorting the apps, n of 14
+  clean('a', 'results', 'results end') && ['a', at('a', 'results') + 0.3, at('a', 'results end') - 0.6, 'blur'],            // the summary; the apps below it blurred
+  clean('b', 'hood', 'hood end') && ['b', Math.max(0.5, at('b', 'hood')), at('b', 'hood end') - 0.6, ''],                   // where each step runs
+  clean('b', 'left', 'left end') && ['b', at('b', 'left') + 0.3, at('b', 'left end') - 0.6, ''],                            // the real request, word for word
+  clean('b', 'did', 'did end') && ['b', at('b', 'did') - 1.5, at('b', 'did end') - 0.6, ''],                                // its log of this run, as counts
 ].filter(Boolean);
+// The brightest point in the lower part of a piece (where app cards would be): text is bright, the bare ground is dark.
+const brightestBelow = piece => {
+  const log = execFileSync('ffmpeg', ['-hide_banner', '-i', piece, '-vf', 'crop=iw:ih*0.42:0:ih*0.56,signalstats,metadata=print:key=lavfi.signalstats.YMAX', '-an', '-f', 'null', '-'], { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', maxBuffer: 64 << 20 });
+  return Math.max(0, ...[...log.matchAll(/YMAX=(\d+)/g)].map(m => +m[1]));
+};
 const parts = [];
-cuts.forEach(([p, from, to, blur], i) => {
+let seconds = 0;
+cuts.forEach(([p, from, to, how], i) => {
   const piece = path.join(RAW, `cut-${i}.mp4`);
-  const vf = blur
-    ? `${crop},split[a][b];[b]crop=${W}:${CH - blurFrom}:0:${blurFrom},boxblur=40:4[bl];[a][bl]overlay=0:${blurFrom},${out}`
-    : `${crop},${out}`;
-  ff(['-ss', from.toFixed(2), '-t', (to - from).toFixed(2), '-i', file(p), '-filter_complex', vf, '-an', '-c:v', 'libx264', '-crf', '16', '-preset', 'medium', piece]);
-  parts.push(piece);
-  console.log(`cut ${i}: part ${p} ${from.toFixed(1)} to ${to.toFixed(1)}${blur ? ', app list blurred' : ''}`);
+  // A steady 30 frames a second first, so the cut is exact even where the recording has no frames.
+  const pre = `fps=30,trim=start=${from.toFixed(2)}:end=${to.toFixed(2)},setpts=PTS-STARTPTS,${crop}`;
+  const vf = how === 'blur'
+    ? `${pre},split[a][b];[b]crop=${W}:${CH - blurFrom}:0:${blurFrom},boxblur=40:4[bl];[a][bl]overlay=0:${blurFrom},${out}`
+    : `${pre},${out}`;
+  ff(['-i', file(p), '-filter_complex', vf, '-an', '-c:v', 'libx264', '-crf', '16', '-preset', 'medium', piece]);
+  const len = duration(piece);
+  if (how === 'empty') {
+    const y = brightestBelow(piece);
+    if (y > 90) { console.log(`cut ${i}: LEFT OUT, something is showing where the list of apps would be (brightness ${y})`); return; }
+  }
+  if (len < 1.5) { console.log(`cut ${i}: left out, only ${len.toFixed(1)} s of it was recorded`); return; }
+  parts.push(piece); seconds += len;
+  console.log(`cut ${i}: part ${p} ${from.toFixed(1)} to ${to.toFixed(1)} (${len.toFixed(1)} s)${how === 'blur' ? ', app list blurred' : how === 'empty' ? ', checked empty below' : ''}`);
 });
 const list = path.join(RAW, 'cuts.txt');
 writeFileSync(list, parts.map(p => `file '${p.replace(/\\/g, '/')}'`).join('\n'));
 const clip = path.join(DIR, 'android-real.mp4');
 ff(['-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', clip]);
-console.log(`wrote ${clip}: ${cuts.length} of 6 screens, ${cuts.reduce((s, c) => s + c[2] - c[1], 0).toFixed(1)} s, the list of apps blurred from y=${blurFrom} of ${CH}`);
+console.log(`wrote ${clip}: ${parts.length} of 6 screens, ${seconds.toFixed(1)} s, the list of apps blurred from y=${blurFrom} of ${CH}. Look at it before using it.`);
